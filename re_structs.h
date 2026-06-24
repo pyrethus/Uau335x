@@ -253,24 +253,16 @@ struct CGObject_C_candidate {
  */
 
 struct TargetNameSearchContext_candidate {
-    uint32 typeMask;                                 /* +0x00, e.g. 8 for units */
-    uint32 searchMode;                               /* +0x04 */
-
-    char *name;                                      /* +0x08 */
-    uint32 nameLenOrLimit;                           /* +0x0C */
-
-    uint8 useFullNameRealm;                          /* +0x10, set if search string contains '-' */
-
-    uint8 _pad11[0x03];
-
-    void *playerOrContext;                           /* +0x14 */
-
-    uint32 resultGuidLow;                            /* +0x18 */
-    uint32 resultGuidHigh;                           /* +0x1C */
-
-    float bestScoreDistance;                         /* +0x20 */
-
-    uint32 extraFilter;                              /* +0x24 */
+    uint32 typeMask;             // +0x00
+    uint32 searchMode;           // +0x04
+    char*  name;                 // +0x08
+    int    nameLenOrLimit;       // +0x0C
+    bool   useFullNameRealm;     // +0x10
+    void*  playerOrContext;      // +0x14
+    uint32 resultGuidLow;        // +0x18
+    uint32 resultGuidHigh;       // +0x1C
+    float  bestScoreDistance;    // +0x20
+    uint32 extraFilter;          // +0x24
 };
 
 
