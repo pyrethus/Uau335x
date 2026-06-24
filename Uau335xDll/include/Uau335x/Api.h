@@ -1,0 +1,45 @@
+#pragma once
+
+#include <stdint.h>
+
+#ifdef _WIN32
+    #ifdef UAU335X_DLL_BUILD
+        #define UAU335X_API __declspec(dllexport)
+    #else
+        #define UAU335X_API __declspec(dllimport)
+    #endif
+#else
+    #define UAU335X_API
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum Uau335xClientType
+{
+    UAU335X_CLIENT_UNKNOWN = 0,
+    UAU335X_CLIENT_WOW_335A_12340 = 1
+} Uau335xClientType;
+
+typedef enum Uau335xFeatureMask
+{
+    UAU335X_FEATURE_NONE      = 0,
+    UAU335X_FEATURE_LOADER    = 1u << 0,
+    UAU335X_FEATURE_UI_STATE  = 1u << 1,
+    UAU335X_FEATURE_DEAD_CHAT = 1u << 2
+} Uau335xFeatureMask;
+
+UAU335X_API int __cdecl Uau335x_IsLoaded(void);
+UAU335X_API uint32_t __cdecl Uau335x_GetVersionPacked(void);
+UAU335X_API const char* __cdecl Uau335x_GetVersionString(void);
+UAU335X_API Uau335xClientType __cdecl Uau335x_GetClientType(void);
+UAU335X_API const char* __cdecl Uau335x_GetClientTypeString(void);
+UAU335X_API uint32_t __cdecl Uau335x_GetFeatureMask(void);
+UAU335X_API int __cdecl Uau335x_HasFeature(uint32_t featureMask);
+UAU335X_API const char* __cdecl Uau335x_GetFeatureMaskString(void);
+UAU335X_API const char* __cdecl Uau335x_GetHostExecutablePath(void);
+
+#ifdef __cplusplus
+}
+#endif

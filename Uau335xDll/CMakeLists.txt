@@ -1,8 +1,16 @@
 add_library(Uau335x SHARED
     src/dllmain.cpp
+    src/Uau335xRuntime.cpp
 )
 
 target_compile_features(Uau335x PRIVATE cxx_std_17)
+
+target_include_directories(Uau335x
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
 
 set_target_properties(Uau335x PROPERTIES
     OUTPUT_NAME "Uau335x"
@@ -20,6 +28,10 @@ endif()
 
 target_compile_definitions(Uau335x PRIVATE
     UAU335X_DLL_BUILD=1
+)
+
+target_link_libraries(Uau335x PRIVATE
+    version.lib
 )
 
 if (UAU335X_WOW_DIR)
