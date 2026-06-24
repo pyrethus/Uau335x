@@ -4,6 +4,8 @@
 
 #include <windows.h>
 
+#include <cmath>
+
 namespace
 {
     struct EnumAdapter
@@ -330,6 +332,128 @@ extern "C" UAU335X_API int __cdecl Uau335x_CGObject__CanTarget(
     {
         return 0;
     }
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGObject__GetWorldPosition(
+    const Uau335x_CGObject* object,
+    Uau335x_C3Vector* outPosition
+)
+{
+    if (outPosition == nullptr || !IsSupportedClient())
+        return 0;
+
+    outPosition->x = 0.0f;
+    outPosition->y = 0.0f;
+    outPosition->z = 0.0f;
+
+    auto* native = const_cast<CGObject_C_candidate*>(AsNativeObject(object));
+    if (native == nullptr)
+        return 0;
+
+    __try
+    {
+        const auto getWorldPosition = CGObject__VTableFn<CGObject__GetWorldPosition_candidate_fn>(
+            native,
+            CGObject__VTable_GetWorldPosition_candidate_OFFSET
+        );
+        if (getWorldPosition == nullptr)
+            return 0;
+
+        C3Vector_candidate nativePosition = {};
+        if (getWorldPosition(native, &nativePosition) == nullptr)
+            return 0;
+
+        outPosition->x = nativePosition.x;
+        outPosition->y = nativePosition.y;
+        outPosition->z = nativePosition.z;
+        return 1;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        outPosition->x = 0.0f;
+        outPosition->y = 0.0f;
+        outPosition->z = 0.0f;
+        return 0;
+    }
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGObject__GetDistanceSquaredTo(
+    const Uau335x_CGObject* self,
+    const Uau335x_CGObject* other,
+    float* outDistanceSquared
+)
+{
+    if (outDistanceSquared == nullptr || !IsSupportedClient())
+        return 0;
+
+    *outDistanceSquared = -1.0f;
+
+    Uau335x_C3Vector selfPosition = {};
+    Uau335x_C3Vector otherPosition = {};
+    if (!Uau335x_CGObject__GetWorldPosition(self, &selfPosition) ||
+        !Uau335x_CGObject__GetWorldPosition(other, &otherPosition))
+    {
+        return 0;
+    }
+
+    const float dx = otherPosition.x - selfPosition.x;
+    const float dy = otherPosition.y - selfPosition.y;
+    const float dz = otherPosition.z - selfPosition.z;
+    *outDistanceSquared = dx * dx + dy * dy + dz * dz;
+    return 1;
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGObject__GetDistanceTo(
+    const Uau335x_CGObject* self,
+    const Uau335x_CGObject* other,
+    float* outDistance
+)
+{
+    if (outDistance == nullptr || !IsSupportedClient())
+        return 0;
+
+    *outDistance = -1.0f;
+
+    float distanceSquared = -1.0f;
+    if (!Uau335x_CGObject__GetDistanceSquaredTo(self, other, &distanceSquared))
+        return 0;
+
+    *outDistance = static_cast<float>(std::sqrt(static_cast<double>(distanceSquared)));
+    return 1;
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGObject__GetDistanceSquaredToPlayer(
+    const Uau335x_CGObject* object,
+    float* outDistanceSquared
+)
+{
+    if (outDistanceSquared == nullptr || !IsSupportedClient())
+        return 0;
+
+    *outDistanceSquared = -1.0f;
+
+    Uau335x_CGObject* player = Uau335x_ObjectClient__FindActivePlayerObject();
+    if (player == nullptr)
+        return 0;
+
+    return Uau335x_CGObject__GetDistanceSquaredTo(object, player, outDistanceSquared);
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGObject__GetDistanceToPlayer(
+    const Uau335x_CGObject* object,
+    float* outDistance
+)
+{
+    if (outDistance == nullptr || !IsSupportedClient())
+        return 0;
+
+    *outDistance = -1.0f;
+
+    Uau335x_CGObject* player = Uau335x_ObjectClient__FindActivePlayerObject();
+    if (player == nullptr)
+        return 0;
+
+    return Uau335x_CGObject__GetDistanceTo(object, player, outDistance);
 }
 
 extern "C" UAU335X_API int __cdecl Uau335x_ObjectClient__GetActivePlayerGuid(

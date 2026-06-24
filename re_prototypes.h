@@ -93,10 +93,12 @@ typedef int (__cdecl *CGGameUI__FindTargetByNameCallback_candidate_fn)(
 /*
  * CGObject_C virtual methods recovered from GameUI target/name paths.
  */
-typedef void *(__thiscall *CGObject__GetPositionish_candidate_fn)(
+typedef C3Vector_candidate *(__thiscall *CGObject__GetWorldPosition_candidate_fn)(
     CGObject_C_candidate *self,
-    void *outPosition
+    C3Vector_candidate *outPosition
 );
+
+typedef CGObject__GetWorldPosition_candidate_fn CGObject__GetPositionish_candidate_fn;
 
 typedef uint32 (__thiscall *CGObject__CanTarget_candidate_fn)(
     CGObject_C_candidate *self
@@ -185,7 +187,8 @@ typedef uint8 (__thiscall *CGUnit__IsEnemyLike_candidate_fn)(
 /*
  * CGObject_C vtable offsets.
  */
-#define CGObject__VTable_GetPositionish_candidate_OFFSET          0x002Cu
+#define CGObject__VTable_GetWorldPosition_candidate_OFFSET        0x002Cu
+#define CGObject__VTable_GetPositionish_candidate_OFFSET          CGObject__VTable_GetWorldPosition_candidate_OFFSET
 #define CGObject__VTable_CanTarget_candidate_OFFSET               0x00A8u
 #define CGObject__VTable_PostTargetAction_candidate_OFFSET        0x00B0u
 #define CGObject__VTable_GetName_candidate_OFFSET                 0x00D8u

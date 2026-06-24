@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <cmath>
 #include <vector>
 
 namespace
@@ -66,6 +67,11 @@ namespace
         bool playerCanAssist = false;
         bool hasCreatureTypeId = false;
         int32_t creatureTypeId = 0;
+        bool hasPosition = false;
+        Uau335x_C3Vector position = {};
+        bool hasDistanceToPlayer = false;
+        float distanceSquaredToPlayer = -1.0f;
+        float distanceToPlayer = -1.0f;
         char name[kCgObjectSnapshotNameSize] = {};
     };
 
@@ -258,6 +264,10 @@ namespace
         row.vtable = Uau335x_CGObject__GetVTable(object);
         row.isCurrentTarget = context->hasCurrentTarget && SameGuid(guid, context->currentTarget);
         row.canTarget = Uau335x_CGObject__CanTarget(object) != 0;
+        row.hasPosition = Uau335x_CGObject__GetWorldPosition(object, &row.position) != 0;
+        row.hasDistanceToPlayer = Uau335x_CGObject__GetDistanceSquaredToPlayer(object, &row.distanceSquaredToPlayer) != 0;
+        if (row.hasDistanceToPlayer)
+            row.distanceToPlayer = static_cast<float>(std::sqrt(static_cast<double>(row.distanceSquaredToPlayer)));
 
         if ((row.typeFlags & 0x00000008u) != 0)
         {
@@ -458,7 +468,31 @@ namespace
             LuaPushInteger(luaState, row.creatureTypeId);
         else
             LuaPushNil(luaState);
-        return 15;
+        PushTruthy(luaState, row.hasPosition);
+        if (row.hasPosition)
+        {
+            LuaPushNumber(luaState, static_cast<double>(row.position.x));
+            LuaPushNumber(luaState, static_cast<double>(row.position.y));
+            LuaPushNumber(luaState, static_cast<double>(row.position.z));
+        }
+        else
+        {
+            LuaPushNil(luaState);
+            LuaPushNil(luaState);
+            LuaPushNil(luaState);
+        }
+        PushTruthy(luaState, row.hasDistanceToPlayer);
+        if (row.hasDistanceToPlayer)
+        {
+            LuaPushNumber(luaState, static_cast<double>(row.distanceSquaredToPlayer));
+            LuaPushNumber(luaState, static_cast<double>(row.distanceToPlayer));
+        }
+        else
+        {
+            LuaPushNil(luaState);
+            LuaPushNil(luaState);
+        }
+        return 22;
     }
 
     void RegisterUau335xLuaFunctions() noexcept

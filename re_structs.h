@@ -171,6 +171,7 @@ struct CGObjectData_candidate {
 typedef struct CGObject_C_candidate CGObject_C_candidate;
 typedef struct CGObjectVTable_candidate CGObjectVTable_candidate;
 typedef struct CGObjectData_candidate CGObjectData_candidate;
+typedef struct CGObjectMovement_candidate CGObjectMovement_candidate;
 typedef struct CGObjectFieldsD0_candidate CGObjectFieldsD0_candidate;
 
 struct CGObjectFieldsD0_candidate {
@@ -207,6 +208,25 @@ struct CreatureTypeRecord_candidate {
     ECreatureTypeId_candidate creatureTypeId;        /* +0x10 */
 };
 
+struct CGObjectMovement_candidate {
+    uint8 _pad000[0x08];
+
+    uint32 transportGuidLow;                         /* +0x08 */
+    uint32 transportGuidHigh;                        /* +0x0C */
+
+    float x;                                         /* +0x10 */
+    float y;                                         /* +0x14 */
+    float z;                                         /* +0x18 */
+
+    uint8 _pad01C[0x04];
+
+    float facing;                                    /* +0x20 */
+
+    uint8 _pad024[0x04];
+
+    void *transportPositionContext;                  /* +0x28 */
+};
+
 struct CGObject_C_candidate {
     CGObjectVTable_candidate *vtable;    /* +0x000 */
 
@@ -231,7 +251,11 @@ struct CGObject_C_candidate {
 
     CGObjectFieldsD0_candidate *unitFields; /* +0x0D0, external object-fields block */
 
-    uint8 _pad0D4[0x890];                /* +0x0D4 */
+    uint8 _pad0D4[0x04];                 /* +0x0D4 */
+
+    CGObjectMovement_candidate *movement; /* +0x0D8, movement/position block */
+
+    uint8 _pad0DC[0x888];                /* +0x0DC */
 
     CreatureTypeRecord_candidate *creatureTypeRecord;  /* +0x964, record with creatureTypeId at +0x10 */
 

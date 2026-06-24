@@ -55,6 +55,13 @@ typedef struct Uau335x_Guid
     uint32_t high;
 } Uau335x_Guid;
 
+typedef struct Uau335x_C3Vector
+{
+    float x;
+    float y;
+    float z;
+} Uau335x_C3Vector;
+
 typedef struct Uau335x_CGObject Uau335x_CGObject;
 typedef struct Uau335x_CGObjectData Uau335x_CGObjectData;
 
@@ -98,6 +105,28 @@ UAU335X_API uintptr_t __cdecl Uau335x_CGObject__GetVTable(
 );
 UAU335X_API int __cdecl Uau335x_CGObject__CanTarget(
     const Uau335x_CGObject* object
+);
+UAU335X_API int __cdecl Uau335x_CGObject__GetWorldPosition(
+    const Uau335x_CGObject* object,
+    Uau335x_C3Vector* outPosition
+);
+UAU335X_API int __cdecl Uau335x_CGObject__GetDistanceSquaredTo(
+    const Uau335x_CGObject* self,
+    const Uau335x_CGObject* other,
+    float* outDistanceSquared
+);
+UAU335X_API int __cdecl Uau335x_CGObject__GetDistanceTo(
+    const Uau335x_CGObject* self,
+    const Uau335x_CGObject* other,
+    float* outDistance
+);
+UAU335X_API int __cdecl Uau335x_CGObject__GetDistanceSquaredToPlayer(
+    const Uau335x_CGObject* object,
+    float* outDistanceSquared
+);
+UAU335X_API int __cdecl Uau335x_CGObject__GetDistanceToPlayer(
+    const Uau335x_CGObject* object,
+    float* outDistance
 );
 UAU335X_API int __cdecl Uau335x_ObjectClient__GetActivePlayerGuid(
     Uau335x_Guid* outGuid
