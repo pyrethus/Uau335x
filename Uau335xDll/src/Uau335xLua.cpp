@@ -64,6 +64,8 @@ namespace
         bool isFriendToPlayer = false;
         bool playerCanAttack = false;
         bool playerCanAssist = false;
+        bool hasCreatureTypeId = false;
+        int32_t creatureTypeId = 0;
         char name[kCgObjectSnapshotNameSize] = {};
     };
 
@@ -267,6 +269,7 @@ namespace
             }
             row.playerCanAttack = Uau335x_CGUnit__PlayerCanAttack(object) != 0;
             row.playerCanAssist = Uau335x_CGUnit__PlayerCanAssist(object) != 0;
+            row.hasCreatureTypeId = Uau335x_CGUnit__GetCreatureTypeId(object, &row.creatureTypeId) != 0;
         }
 
         if (!Uau335x_CGObject__CopyName(object, row.name, static_cast<uint32_t>(sizeof(row.name))))
@@ -450,7 +453,12 @@ namespace
         PushTruthy(luaState, row.isFriendToPlayer);
         PushTruthy(luaState, row.playerCanAttack);
         PushTruthy(luaState, row.playerCanAssist);
-        return 13;
+        PushTruthy(luaState, row.hasCreatureTypeId);
+        if (row.hasCreatureTypeId)
+            LuaPushInteger(luaState, row.creatureTypeId);
+        else
+            LuaPushNil(luaState);
+        return 15;
     }
 
     void RegisterUau335xLuaFunctions() noexcept

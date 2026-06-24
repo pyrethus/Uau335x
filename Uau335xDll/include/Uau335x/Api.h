@@ -31,6 +31,24 @@ typedef enum Uau335xFeatureMask
     UAU335X_FEATURE_CGOBJECT  = 1u << 3
 } Uau335xFeatureMask;
 
+typedef enum Uau335x_CreatureTypeId
+{
+    UAU335X_CREATURE_TYPE_NONE           = 0,
+    UAU335X_CREATURE_TYPE_BEAST          = 1,
+    UAU335X_CREATURE_TYPE_DRAGONKIN      = 2,
+    UAU335X_CREATURE_TYPE_DEMON          = 3,
+    UAU335X_CREATURE_TYPE_ELEMENTAL      = 4,
+    UAU335X_CREATURE_TYPE_GIANT          = 5,
+    UAU335X_CREATURE_TYPE_UNDEAD         = 6,
+    UAU335X_CREATURE_TYPE_HUMANOID       = 7,
+    UAU335X_CREATURE_TYPE_CRITTER        = 8,
+    UAU335X_CREATURE_TYPE_MECHANICAL     = 9,
+    UAU335X_CREATURE_TYPE_NOT_SPECIFIED  = 10,
+    UAU335X_CREATURE_TYPE_TOTEM          = 11,
+    UAU335X_CREATURE_TYPE_NON_COMBAT_PET = 12,
+    UAU335X_CREATURE_TYPE_GAS_CLOUD      = 13
+} Uau335x_CreatureTypeId;
+
 typedef struct Uau335x_Guid
 {
     uint32_t low;
@@ -97,6 +115,10 @@ UAU335X_API int __cdecl Uau335x_CGUnit__CanAttack(
 UAU335X_API int __cdecl Uau335x_CGUnit__CanAssist(
     const Uau335x_CGObject* self,
     const Uau335x_CGObject* other
+);
+UAU335X_API int __cdecl Uau335x_CGUnit__GetCreatureTypeId(
+    const Uau335x_CGObject* object,
+    int32_t* outCreatureTypeId
 );
 UAU335X_API int __cdecl Uau335x_CGUnit__GetReactionToPlayer(
     const Uau335x_CGObject* object,

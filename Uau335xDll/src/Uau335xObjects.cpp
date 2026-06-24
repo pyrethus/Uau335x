@@ -366,6 +366,34 @@ extern "C" UAU335X_API Uau335x_CGObject* __cdecl Uau335x_ObjectClient__FindActiv
     }
 }
 
+extern "C" UAU335X_API int __cdecl Uau335x_CGUnit__GetCreatureTypeId(
+    const Uau335x_CGObject* object,
+    int32_t* outCreatureTypeId
+)
+{
+    if (outCreatureTypeId == nullptr || !IsSupportedClient())
+        return 0;
+
+    *outCreatureTypeId = 0;
+    auto* native = const_cast<CGObject_C_candidate*>(AsNativeObject(object));
+    if (!NativeObjectIsUnit(native))
+        return 0;
+
+    __try
+    {
+        if (native->creatureTypeRecord == nullptr)
+            return 0;
+
+        *outCreatureTypeId = static_cast<int32_t>(native->creatureTypeRecord->creatureTypeId);
+        return 1;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        *outCreatureTypeId = 0;
+        return 0;
+    }
+}
+
 extern "C" UAU335X_API int __cdecl Uau335x_CGUnit__GetReactionTo(
     const Uau335x_CGObject* self,
     const Uau335x_CGObject* other,
