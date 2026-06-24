@@ -193,10 +193,11 @@ function XShowcase:RenderCGObjectExplorer()
 		if entry then
 			SetColumnText(row, 1, tostring(entry.index))
 			SetColumnText(row, 2, "0x" .. Hex32(entry.typeFlags))
-			SetColumnText(row, 3, "0x" .. Hex32(entry.vtable))
-			SetColumnText(row, 4, entry.isCurrentTarget and "yes" or "no")
-			SetColumnText(row, 5, entry.guid)
-			SetColumnText(row, 6, entry.name ~= "" and entry.name or "<unnamed>")
+			SetColumnText(row, 3, tostring(entry.kind or ""))
+			SetColumnText(row, 4, "0x" .. Hex32(entry.vtable))
+			SetColumnText(row, 5, entry.isCurrentTarget and "yes" or "no")
+			SetColumnText(row, 6, entry.guid)
+			SetColumnText(row, 7, entry.name ~= "" and entry.name or "<unnamed>")
 			row:Show()
 		else
 			row:Hide()
@@ -317,7 +318,7 @@ function XShowcase:CreateCGObjectExplorer()
 
 	frame.Header = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	frame.Header:SetPoint("TOPLEFT", frame.ClusterText, "BOTTOMLEFT", 0, -12)
-	frame.Header:SetText("#      TYPE        VTABLE      TARGET    GUID              NAME")
+	frame.Header:SetText("#      TYPE        KIND                    VTABLE      TARGET    GUID              NAME")
 	frame.Header:SetJustifyH("LEFT")
 
 	frame.Scroll = CreateFrame("ScrollFrame", "XShowcase_CGObjectExplorerScroll", frame, "UIPanelScrollFrameTemplate")
@@ -330,7 +331,7 @@ function XShowcase:CreateCGObjectExplorer()
 	frame.Scroll:SetScrollChild(frame.ScrollChild)
 
 	frame.Rows = {}
-	local widths = { 44, 90, 90, 62, 150, 420 }
+	local widths = { 44, 90, 210, 90, 62, 150, 320 }
 	for i = 1, MAX_RENDERED_ROWS do
 		local row = CreateFrame("Frame", nil, frame.ScrollChild)
 		row:SetHeight(ROW_HEIGHT)

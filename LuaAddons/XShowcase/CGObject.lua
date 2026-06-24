@@ -26,6 +26,50 @@ local function GuidString(low, high)
 	return Hex32(high) .. Hex32(low)
 end
 
+local OBJECT_TYPE_BITS = {
+	{ bit = 0x00000001, name = "OBJECT" },
+	{ bit = 0x00000002, name = "ITEM" },
+	{ bit = 0x00000004, name = "CONTAINER" },
+	{ bit = 0x00000008, name = "UNIT" },
+	{ bit = 0x00000010, name = "PLAYER" },
+	{ bit = 0x00000020, name = "GAMEOBJECT" },
+	{ bit = 0x00000040, name = "DYNAMICOBJECT" },
+	{ bit = 0x00000080, name = "CORPSE" },
+}
+
+local function MaskHas(mask, bit)
+	mask = tonumber(mask) or 0
+	bit = tonumber(bit) or 0
+	if mask <= 0 or bit <= 0 then
+		return false
+	end
+	return (mask % (bit * 2)) >= bit
+end
+
+local function TypeFlagsToKind(mask)
+	mask = tonumber(mask) or 0
+	local remaining = mask
+	local names = {}
+	for i = 1, #OBJECT_TYPE_BITS do
+		local item = OBJECT_TYPE_BITS[i]
+		if MaskHas(mask, item.bit) then
+			names[#names + 1] = item.name
+			remaining = remaining - item.bit
+		end
+	end
+	if remaining > 0 then
+		names[#names + 1] = "UNKNOWN:0x" .. Hex32(remaining)
+	end
+	if #names == 0 then
+		return "none"
+	end
+	return table.concat(names, "|")
+end
+
+function XShowcase:CGObjectTypeFlagsToKind(mask)
+	return TypeFlagsToKind(mask)
+end
+
 function XShowcase:RefreshCGObjectSnapshot()
 	local snapshot = {
 		available = false,
@@ -76,6 +120,7 @@ function XShowcase:GetCGObjectSnapshotEntry(index)
 		guidHigh = tonumber(high) or 0,
 		guid = GuidString(low, high),
 		typeFlags = tonumber(typeFlags) or 0,
+		kind = TypeFlagsToKind(typeFlags),
 		vtable = tonumber(vtable) or 0,
 		isCurrentTarget = BoolResult(isCurrentTarget),
 	}
@@ -109,17 +154,18 @@ function XShowcase:BuildCGObjectText(maxRows)
 	lines[#lines + 1] = "  Uau335x_ObjectClient__WasCGObjectSnapshotTruncated()"
 	lines[#lines + 1] = "  Uau335x_CGGameUI__GetCurrentTargetGuid()"
 	lines[#lines + 1] = ""
-	lines[#lines + 1] = string.format("%-4s %-10s %-10s %-8s %-10s %s", "#", "TYPE", "VTABLE", "TARGET", "GUID", "NAME")
-	lines[#lines + 1] = string.rep("-", 88)
+	lines[#lines + 1] = string.format("%-4s %-10s %-24s %-10s %-8s %-16s %s", "#", "TYPE", "KIND", "VTABLE", "TARGET", "GUID", "NAME")
+	lines[#lines + 1] = string.rep("-", 118)
 
 	local shown = math.min(snapshot.count, maxRows)
 	for i = 1, shown do
 		local entry = self:GetCGObjectSnapshotEntry(i)
 		if entry then
 			lines[#lines + 1] = string.format(
-				"%-4d 0x%s 0x%s %-8s %s %s",
+				"%-4d 0x%s %-24s 0x%s %-8s %s %s",
 				i,
 				Hex32(entry.typeFlags),
+				tostring(entry.kind or ""),
 				Hex32(entry.vtable),
 				entry.isCurrentTarget and "yes" or "no",
 				entry.guid,
