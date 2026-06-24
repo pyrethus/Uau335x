@@ -101,9 +101,32 @@ namespace
         return false;
     }
 
-    bool IsExpectedClient() noexcept
+    bool IsExpectedClientImage() noexcept
     {
-        return Uau335x_GetClientType() == UAU335X_CLIENT_WOW_335A_12340;
+        const HMODULE host = GetModuleHandleA(nullptr);
+        if (host == nullptr)
+            return false;
+
+        const auto* base = reinterpret_cast<const uint8_t*>(host);
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+            return false;
+
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+        if (nt->Signature != IMAGE_NT_SIGNATURE)
+            return false;
+        if (nt->FileHeader.Machine != IMAGE_FILE_MACHINE_I386)
+            return false;
+        if (nt->FileHeader.TimeDateStamp != 0x4C2452FEu)
+            return false;
+        if (nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC)
+            return false;
+        if (nt->OptionalHeader.ImageBase != 0x00400000u)
+            return false;
+        if (nt->OptionalHeader.AddressOfEntryPoint != 0x00001000u)
+            return false;
+
+        return true;
     }
 
     int GetLuaState() noexcept
@@ -321,7 +344,7 @@ namespace Uau335x
     {
         if (selfModule == nullptr)
             return;
-        if (!IsExpectedClient())
+        if (!IsExpectedClientImage())
             return;
         if (InterlockedCompareExchange(&g_luaBridgeInstalled, 1, 0) != 0)
             return;

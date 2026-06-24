@@ -38,6 +38,8 @@ BOOL APIENTRY DllMain(
     {
         DisableThreadLibraryCalls(module);
 
+        Uau335x::InstallLuaBridge(module);
+
         HANDLE thread = CreateThread(
             nullptr,
             0,
