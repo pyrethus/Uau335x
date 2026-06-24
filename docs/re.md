@@ -1170,6 +1170,38 @@ prove creature type enum values
 prove object lookup and enumeration model
 ```
 
+## Target GUID API handoff
+
+The target/object findings above are now pinned for implementation planning in:
+
+```text
+docs/target-api.md
+```
+
+Important design conclusion for future Uau335x Lua/API work:
+
+```text
+GUID pairs are the safe Lua-facing identity.
+Raw CGObject_C_candidate pointers should stay native-only.
+Object enumeration is read-only/informational.
+Actual target selection by GUID should be protected-context only, mirroring /tar behavior.
+```
+
+Proposed addon-facing split:
+
+```text
+Read-only APIs:
+  enumerate visible/client-known object GUIDs
+  format GUID strings
+  query object name/type metadata where safe
+
+Protected command/API:
+  /targetguid <guid>
+  only selects from secure macro/click/key execution paths
+```
+
+This preserves the old secure-action philosophy while allowing addons to prepare precise target identities out of combat and present richer target candidate information.
+
 ## Current architecture summary
 
 ```text
