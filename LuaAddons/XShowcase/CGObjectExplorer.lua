@@ -4,36 +4,107 @@ local XShowcase = ns.addon
 local MAX_RENDERED_ROWS = 160
 local ROW_HEIGHT = 18
 local FILTER_ROW_HEIGHT = 28
+local EXPLORER_WIDTH = 1180
+local EXPLORER_HEIGHT = 700
 local TABLE_COLUMN_GAP = 4
 
 local TABLE_COLUMNS = {
-	{ label = "#", width = 34, copyWidth = 4, justify = "LEFT" },
-	{ label = "TYPE", width = 82, copyWidth = 10, justify = "LEFT" },
-	{ label = "KIND", width = 150, copyWidth = 18, justify = "LEFT" },
-	{ label = "CREATURE", width = 112, copyWidth = 16, justify = "LEFT" },
-	{ label = "DIST", width = 60, copyWidth = 8, justify = "RIGHT" },
-	{ label = "X", width = 72, copyWidth = 9, justify = "RIGHT" },
-	{ label = "Y", width = 72, copyWidth = 9, justify = "RIGHT" },
-	{ label = "Z", width = 72, copyWidth = 9, justify = "RIGHT" },
-	{ label = "VTABLE", width = 86, copyWidth = 10, justify = "LEFT" },
-	{ label = "SEL", width = 34, copyWidth = 3, justify = "CENTER" },
-	{ label = "TGT", width = 34, copyWidth = 3, justify = "CENTER" },
-	{ label = "REACT", width = 48, copyWidth = 5, justify = "CENTER" },
-	{ label = "REL", width = 70, copyWidth = 7, justify = "LEFT" },
-	{ label = "ENEMY", width = 52, copyWidth = 5, justify = "CENTER" },
-	{ label = "FRIEND", width = 58, copyWidth = 6, justify = "CENTER" },
-	{ label = "ATTACK", width = 58, copyWidth = 6, justify = "CENTER" },
-	{ label = "ASSIST", width = 58, copyWidth = 6, justify = "CENTER" },
-	{ label = "GUID", width = 150, copyWidth = 16, justify = "LEFT" },
-	{ label = "NAME", width = 300, copyWidth = 0, justify = "LEFT" },
+	{ key = "index", label = "#", width = 34, copyWidth = 4, justify = "LEFT" },
+	{ key = "type", label = "TYPE", width = 82, copyWidth = 10, justify = "LEFT" },
+	{ key = "kind", label = "KIND", width = 150, copyWidth = 18, justify = "LEFT" },
+	{ key = "creature", label = "CREATURE", width = 112, copyWidth = 16, justify = "LEFT" },
+	{ key = "distance", label = "DIST", width = 60, copyWidth = 8, justify = "RIGHT" },
+	{ key = "distanceSquared", label = "DIST2", width = 86, copyWidth = 10, justify = "RIGHT", hiddenByDefault = true },
+	{ key = "x", label = "X", width = 72, copyWidth = 9, justify = "RIGHT" },
+	{ key = "y", label = "Y", width = 72, copyWidth = 9, justify = "RIGHT" },
+	{ key = "z", label = "Z", width = 72, copyWidth = 9, justify = "RIGHT" },
+	{ key = "vtable", label = "VTABLE", width = 86, copyWidth = 10, justify = "LEFT" },
+	{ key = "selected", label = "SEL", width = 34, copyWidth = 3, justify = "CENTER" },
+	{ key = "targetable", label = "TGT", width = 34, copyWidth = 3, justify = "CENTER" },
+	{ key = "reaction", label = "REACT", width = 48, copyWidth = 5, justify = "CENTER" },
+	{ key = "relation", label = "REL", width = 70, copyWidth = 7, justify = "LEFT" },
+	{ key = "enemy", label = "ENEMY", width = 52, copyWidth = 5, justify = "CENTER" },
+	{ key = "friend", label = "FRIEND", width = 58, copyWidth = 6, justify = "CENTER" },
+	{ key = "attack", label = "ATTACK", width = 58, copyWidth = 6, justify = "CENTER" },
+	{ key = "assist", label = "ASSIST", width = 58, copyWidth = 6, justify = "CENTER" },
+	{ key = "guid", label = "GUID", width = 150, copyWidth = 16, justify = "LEFT" },
+	{ key = "name", label = "NAME", width = 300, copyWidth = 0, justify = "LEFT" },
 }
 
-local TABLE_ROW_WIDTH = 0
-for i = 1, #TABLE_COLUMNS do
-	TABLE_ROW_WIDTH = TABLE_ROW_WIDTH + TABLE_COLUMNS[i].width
-	if i > 1 then
-		TABLE_ROW_WIDTH = TABLE_ROW_WIDTH + TABLE_COLUMN_GAP
+local function TableColumnKey(column, index)
+	return column.key or column.label or tostring(index)
+end
+
+local function GetAllTableWidth()
+	local width = 0
+	for i = 1, #TABLE_COLUMNS do
+		width = width + TABLE_COLUMNS[i].width
+		if i > 1 then
+			width = width + TABLE_COLUMN_GAP
+		end
 	end
+	return width
+end
+
+local TABLE_ROW_WIDTH = GetAllTableWidth()
+
+local function EnsureColumnConfig(addon)
+	addon = addon or XShowcase
+	local db = addon and addon.db or XShowcaseDB
+	local root
+	if db then
+		db.cgObjectExplorer = db.cgObjectExplorer or {}
+		root = db.cgObjectExplorer
+	else
+		addon.cgObjectExplorerSettings = addon.cgObjectExplorerSettings or {}
+		root = addon.cgObjectExplorerSettings
+	end
+	root.columns = root.columns or {}
+	local columns = root.columns
+	local anyVisible = false
+	for i = 1, #TABLE_COLUMNS do
+		local column = TABLE_COLUMNS[i]
+		local key = TableColumnKey(column, i)
+		if columns[key] == nil then
+			columns[key] = column.hiddenByDefault ~= true
+		end
+		if columns[key] then
+			anyVisible = true
+		end
+	end
+	if not anyVisible then
+		columns.name = true
+	end
+	return columns
+end
+
+local function ResetColumnConfig(addon)
+	local columns = EnsureColumnConfig(addon)
+	for i = 1, #TABLE_COLUMNS do
+		local column = TABLE_COLUMNS[i]
+		columns[TableColumnKey(column, i)] = column.hiddenByDefault ~= true
+	end
+end
+
+local function IsColumnVisible(addon, column, index)
+	local columns = EnsureColumnConfig(addon)
+	return columns[TableColumnKey(column, index)] ~= false
+end
+
+local function GetVisibleTableWidth(addon)
+	local width = 0
+	local visible = 0
+	for i = 1, #TABLE_COLUMNS do
+		local column = TABLE_COLUMNS[i]
+		if IsColumnVisible(addon, column, i) then
+			if visible > 0 then
+				width = width + TABLE_COLUMN_GAP
+			end
+			width = width + column.width
+			visible = visible + 1
+		end
+	end
+	return math.max(width, 1)
 end
 
 local KIND_BITS = {
@@ -774,7 +845,106 @@ function XShowcase:RenderCGObjectFilterBuilder()
 end
 
 local function SetColumnText(row, index, text)
-	row.Columns[index]:SetText(text or "")
+	if row.Columns[index] then
+		row.Columns[index]:SetText(text or "")
+	end
+end
+
+local function LayoutTableColumns(addon, parent)
+	if not parent or not parent.Columns then
+		return
+	end
+	local previous = nil
+	for j = 1, #TABLE_COLUMNS do
+		local column = TABLE_COLUMNS[j]
+		local fs = parent.Columns[j]
+		if fs then
+			fs:ClearAllPoints()
+			fs:SetWidth(column.width)
+			fs:SetJustifyH(column.justify or "LEFT")
+			if IsColumnVisible(addon, column, j) then
+				fs:Show()
+				if previous then
+					fs:SetPoint("LEFT", previous, "RIGHT", TABLE_COLUMN_GAP, 0)
+				else
+					fs:SetPoint("LEFT", parent, "LEFT", 0, 0)
+				end
+				previous = fs
+			else
+				fs:Hide()
+			end
+		end
+	end
+end
+
+local function TableViewportWidth(frame)
+	if frame and frame.Scroll and frame.Scroll.GetWidth then
+		local width = frame.Scroll:GetWidth()
+		if width and width > 1 then
+			return width
+		end
+	end
+	if frame and frame.GetWidth then
+		return math.max((frame:GetWidth() or EXPLORER_WIDTH) - 80, 1)
+	end
+	return EXPLORER_WIDTH - 80
+end
+
+local function SetTableHorizontalScroll(frame, value)
+	value = math.max(0, tonumber(value) or 0)
+	if frame.HeaderScroll and frame.HeaderScroll.SetHorizontalScroll then
+		frame.HeaderScroll:SetHorizontalScroll(value)
+	end
+	if frame.Scroll and frame.Scroll.SetHorizontalScroll then
+		frame.Scroll:SetHorizontalScroll(value)
+	end
+end
+
+local function UpdateHorizontalScroll(addon)
+	local frame = addon and addon.CGObjectExplorer
+	if not frame or not frame.HorizontalScroll then
+		return
+	end
+	local viewportWidth = TableViewportWidth(frame)
+	local contentWidth = GetVisibleTableWidth(addon)
+	local maxScroll = math.max(contentWidth - viewportWidth, 0)
+	frame.HorizontalScroll:SetMinMaxValues(0, maxScroll)
+	frame.HorizontalScroll:SetValueStep(20)
+	if maxScroll <= 0 then
+		frame.HorizontalScroll:SetValue(0)
+		frame.HorizontalScroll:Hide()
+		SetTableHorizontalScroll(frame, 0)
+		return
+	end
+	frame.HorizontalScroll:Show()
+	local value = frame.HorizontalScroll:GetValue() or 0
+	if value > maxScroll then
+		value = maxScroll
+		frame.HorizontalScroll:SetValue(value)
+	else
+		SetTableHorizontalScroll(frame, value)
+	end
+end
+
+local function UpdateTableLayout(addon)
+	local frame = addon and addon.CGObjectExplorer
+	if not frame then
+		return
+	end
+	local viewportWidth = TableViewportWidth(frame)
+	local contentWidth = math.max(GetVisibleTableWidth(addon), viewportWidth)
+	if frame.Header then
+		frame.Header:SetWidth(contentWidth)
+		LayoutTableColumns(addon, frame.Header)
+	end
+	if frame.ScrollChild then
+		frame.ScrollChild:SetWidth(contentWidth)
+	end
+	for i = 1, #(frame.Rows or {}) do
+		frame.Rows[i]:SetWidth(contentWidth)
+		LayoutTableColumns(addon, frame.Rows[i])
+	end
+	UpdateHorizontalScroll(addon)
 end
 
 local function YesNo(value)
@@ -803,6 +973,7 @@ local function EntryColumnValues(entry)
 		tostring(entry.kind or ""),
 		tostring(entry.creatureTypeName or ""),
 		entry.hasDistanceToPlayer and FormatFloat(entry.distanceToPlayer, 1) or "",
+		entry.hasDistanceToPlayer and FormatFloat(entry.distanceSquaredToPlayer, 1) or "",
 		entry.hasPosition and FormatFloat(entry.x, 2) or "",
 		entry.hasPosition and FormatFloat(entry.y, 2) or "",
 		entry.hasPosition and FormatFloat(entry.z, 2) or "",
@@ -840,26 +1011,27 @@ local function PadCopyCell(text, width, justify)
 	return text .. string.rep(" ", pad)
 end
 
-local function FormatCopyRow(values)
+local function FormatCopyRow(values, addon)
 	local parts = {}
 	for i = 1, #TABLE_COLUMNS do
 		local column = TABLE_COLUMNS[i]
-		parts[#parts + 1] = PadCopyCell(values[i] or "", column.copyWidth or 0, column.justify)
+		if IsColumnVisible(addon, column, i) then
+			parts[#parts + 1] = PadCopyCell(values[i] or "", column.copyWidth or 0, column.justify)
+		end
 	end
 	return table.concat(parts, " ")
 end
 
-local function FormatCopyHeader()
+local function FormatCopyHeader(addon)
 	local values = {}
 	for i = 1, #TABLE_COLUMNS do
 		values[i] = TABLE_COLUMNS[i].label or ""
 	end
-	return FormatCopyRow(values)
+	return FormatCopyRow(values, addon)
 end
 
 local function CreateTableColumns(parent, fontObject, rowHeight)
 	parent.Columns = {}
-	local previous = nil
 	for j = 1, #TABLE_COLUMNS do
 		local column = TABLE_COLUMNS[j]
 		local fs = parent:CreateFontString(nil, "OVERLAY", fontObject)
@@ -867,13 +1039,7 @@ local function CreateTableColumns(parent, fontObject, rowHeight)
 		fs:SetHeight(rowHeight or ROW_HEIGHT)
 		fs:SetJustifyH(column.justify or "LEFT")
 		fs:SetText(column.label or "")
-		if previous then
-			fs:SetPoint("LEFT", previous, "RIGHT", TABLE_COLUMN_GAP, 0)
-		else
-			fs:SetPoint("LEFT", parent, "LEFT", 0, 0)
-		end
 		parent.Columns[j] = fs
-		previous = fs
 	end
 end
 
@@ -894,6 +1060,7 @@ function XShowcase:RenderCGObjectExplorer()
 		return
 	end
 
+	UpdateTableLayout(self)
 	local rendered = math.min(#result.entries, MAX_RENDERED_ROWS)
 	frame.Status:SetText(string.format(
 		"Snapshot: %d objects | matched: %d | shown: %d | cap hit: %s | unique types: %d | unique vtables: %d",
@@ -921,6 +1088,7 @@ function XShowcase:RenderCGObjectExplorer()
 	end
 
 	frame.ScrollChild:SetHeight(math.max(rendered * ROW_HEIGHT + 24, 220))
+	UpdateHorizontalScroll(self)
 end
 
 function XShowcase:BuildCGObjectExplorerText()
@@ -946,12 +1114,12 @@ function XShowcase:BuildCGObjectExplorerText()
 	lines[#lines + 1] = "Top types: " .. tostring(result.topTypes or "none")
 	lines[#lines + 1] = "Top vtables: " .. tostring(result.topVTables or "none")
 	lines[#lines + 1] = ""
-	local header = FormatCopyHeader()
+	local header = FormatCopyHeader(self)
 	lines[#lines + 1] = header
 	lines[#lines + 1] = string.rep("-", string.len(header))
 
 	for i = 1, rendered do
-		lines[#lines + 1] = FormatCopyRow(EntryColumnValues(result.entries[i]))
+		lines[#lines + 1] = FormatCopyRow(EntryColumnValues(result.entries[i]), self)
 	end
 
 	if #result.entries > rendered then
@@ -971,6 +1139,97 @@ function XShowcase:RefreshCGObjectExplorer()
 	self:RenderCGObjectExplorer()
 end
 
+function XShowcase:RefreshCGObjectColumnPanel()
+	local frame = self.CGObjectExplorer
+	local panel = frame and frame.ColumnPanel
+	if not panel or not panel.Checks then
+		return
+	end
+	local columns = EnsureColumnConfig(self)
+	for key, check in pairs(panel.Checks) do
+		check:SetChecked(columns[key] and 1 or nil)
+	end
+end
+
+function XShowcase:ApplyCGObjectColumnConfig()
+	UpdateTableLayout(self)
+	self:RenderCGObjectExplorer()
+	self:RefreshCGObjectColumnPanel()
+end
+
+function XShowcase:ResetCGObjectColumnConfig()
+	ResetColumnConfig(self)
+	self:ApplyCGObjectColumnConfig()
+end
+
+function XShowcase:ToggleCGObjectColumnPanel()
+	local frame = self.CGObjectExplorer
+	if not frame or not frame.ColumnPanel then
+		return
+	end
+	if frame.ColumnPanel:IsShown() then
+		frame.ColumnPanel:Hide()
+	else
+		self:RefreshCGObjectColumnPanel()
+		frame.ColumnPanel:Show()
+		frame.ColumnPanel:Raise()
+	end
+end
+
+local function CreateColumnPanel(frame)
+	local panel = CreateFrame("Frame", nil, frame)
+	panel:SetWidth(360)
+	panel:SetHeight(340)
+	panel:SetPoint("TOPRIGHT", frame.ColumnsButton, "BOTTOMRIGHT", 0, -4)
+	panel:SetFrameLevel(frame:GetFrameLevel() + 8)
+	panel:SetBackdrop({
+		bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+		tile = true,
+		tileSize = 16,
+		edgeSize = 16,
+		insets = { left = 4, right = 4, top = 4, bottom = 4 },
+	})
+	panel:SetBackdropColor(0.025, 0.025, 0.035, 0.98)
+	panel:SetBackdropBorderColor(0.45, 0.6, 0.75, 1)
+	panel:EnableMouse(true)
+	panel.Checks = {}
+
+	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	title:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -10)
+	title:SetText("Visible columns")
+
+	local close = CreateButton(panel, "Close", 64, function() panel:Hide() end)
+	close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -10, -8)
+
+	local defaults = CreateButton(panel, "Defaults", 80, function() XShowcase:ResetCGObjectColumnConfig() end)
+	defaults:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 12, 10)
+
+	for i = 1, #TABLE_COLUMNS do
+		local column = TABLE_COLUMNS[i]
+		local key = TableColumnKey(column, i)
+		local columnIndex = (i - 1) % 2
+		local rowIndex = math.floor((i - 1) / 2)
+		local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+		check:SetWidth(22)
+		check:SetHeight(22)
+		check:SetPoint("TOPLEFT", panel, "TOPLEFT", 12 + columnIndex * 170, -36 - rowIndex * 24)
+		check.ColumnKey = key
+		check:SetScript("OnClick", function(self)
+			local columns = EnsureColumnConfig(XShowcase)
+			columns[self.ColumnKey] = self:GetChecked() and true or false
+			XShowcase:ApplyCGObjectColumnConfig()
+		end)
+		local label = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		label:SetPoint("LEFT", check, "RIGHT", -2, 0)
+		label:SetText(column.label or key)
+		panel.Checks[key] = check
+	end
+
+	panel:Hide()
+	return panel
+end
+
 function XShowcase:CreateCGObjectExplorer()
 	if self.CGObjectExplorer then
 		return self.CGObjectExplorer
@@ -978,15 +1237,15 @@ function XShowcase:CreateCGObjectExplorer()
 
 	local frame = CreateFrame("Frame", "XShowcase_CGObjectExplorer", UIParent)
 	self.CGObjectExplorer = frame
-	frame:SetWidth(TABLE_ROW_WIDTH + 80)
-	frame:SetHeight(700)
+	frame:SetWidth(EXPLORER_WIDTH)
+	frame:SetHeight(EXPLORER_HEIGHT)
 	frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 	frame:SetFrameStrata("DIALOG")
 	frame:SetFrameLevel(30)
 	frame:SetToplevel(true)
 	frame:SetMovable(true)
 	if frame.SetResizable then
-		frame:SetResizable(true)
+		frame:SetResizable(false)
 	end
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
@@ -1030,6 +1289,10 @@ function XShowcase:CreateCGObjectExplorer()
 	end)
 	frame.CopyButton:SetPoint("LEFT", frame.ResetButton, "RIGHT", 8, 0)
 
+	frame.ColumnsButton = CreateButton(frame, "Columns", 82, function() XShowcase:ToggleCGObjectColumnPanel() end)
+	frame.ColumnsButton:SetPoint("LEFT", frame.CopyButton, "RIGHT", 8, 0)
+	frame.ColumnPanel = CreateColumnPanel(frame)
+
 	local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	hint:SetPoint("TOPLEFT", frame.RefreshButton, "BOTTOMLEFT", 0, -6)
 	hint:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
@@ -1058,15 +1321,41 @@ function XShowcase:CreateCGObjectExplorer()
 	frame.ClusterText:SetJustifyH("LEFT")
 	frame.ClusterText:SetText("")
 
-	frame.Header = CreateFrame("Frame", nil, frame)
-	frame.Header:SetPoint("TOPLEFT", frame.ClusterText, "BOTTOMLEFT", 0, -12)
+	frame.HeaderScroll = CreateFrame("ScrollFrame", "XShowcase_CGObjectExplorerHeaderScroll", frame)
+	frame.HeaderScroll:SetPoint("TOPLEFT", frame.ClusterText, "BOTTOMLEFT", 0, -12)
+	frame.HeaderScroll:SetPoint("RIGHT", frame, "RIGHT", -34, 0)
+	frame.HeaderScroll:SetHeight(ROW_HEIGHT)
+
+	frame.Header = CreateFrame("Frame", nil, frame.HeaderScroll)
 	frame.Header:SetWidth(TABLE_ROW_WIDTH)
 	frame.Header:SetHeight(ROW_HEIGHT)
+	frame.HeaderScroll:SetScrollChild(frame.Header)
 	CreateTableColumns(frame.Header, "GameFontNormalSmall", ROW_HEIGHT)
 
 	frame.Scroll = CreateFrame("ScrollFrame", "XShowcase_CGObjectExplorerScroll", frame, "UIPanelScrollFrameTemplate")
-	frame.Scroll:SetPoint("TOPLEFT", frame.Header, "BOTTOMLEFT", 0, -6)
-	frame.Scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -34, 18)
+	frame.Scroll:SetPoint("TOPLEFT", frame.HeaderScroll, "BOTTOMLEFT", 0, -6)
+	frame.Scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -34, 40)
+
+	frame.HorizontalScroll = CreateFrame("Slider", nil, frame)
+	frame.HorizontalScroll:SetOrientation("HORIZONTAL")
+	frame.HorizontalScroll:SetHeight(14)
+	frame.HorizontalScroll:SetPoint("TOPLEFT", frame.Scroll, "BOTTOMLEFT", 0, -5)
+	frame.HorizontalScroll:SetPoint("RIGHT", frame.Scroll, "RIGHT", 0, 0)
+	frame.HorizontalScroll:SetMinMaxValues(0, 0)
+	frame.HorizontalScroll:SetValue(0)
+	frame.HorizontalScroll:SetValueStep(20)
+	frame.HorizontalScroll:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+	frame.HorizontalScroll:SetBackdrop({
+		bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
+		edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
+		tile = true,
+		tileSize = 8,
+		edgeSize = 8,
+		insets = { left = 3, right = 3, top = 3, bottom = 3 },
+	})
+	frame.HorizontalScroll:SetScript("OnValueChanged", function(self, value)
+		SetTableHorizontalScroll(frame, value)
+	end)
 
 	frame.ScrollChild = CreateFrame("Frame", nil, frame.Scroll)
 	frame.ScrollChild:SetWidth(TABLE_ROW_WIDTH)
@@ -1092,17 +1381,13 @@ function XShowcase:CreateCGObjectExplorer()
 	end
 
 	frame:SetScript("OnSizeChanged", function(self, width)
-		if self.ScrollChild then
-			self.ScrollChild:SetWidth(math.max(TABLE_ROW_WIDTH, width - 80))
-		end
-		if self.Header then
-			self.Header:SetWidth(math.max(TABLE_ROW_WIDTH, width - 80))
-		end
 		if self.FilterScrollChild then
 			self.FilterScrollChild:SetWidth(math.max(960, width - 80))
 		end
+		UpdateTableLayout(XShowcase)
 	end)
 
+	UpdateTableLayout(self)
 	frame:Hide()
 	return frame
 end
