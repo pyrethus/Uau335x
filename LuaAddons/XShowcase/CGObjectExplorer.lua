@@ -3,6 +3,55 @@ local XShowcase = ns.addon
 
 local MAX_RENDERED_ROWS = 160
 local ROW_HEIGHT = 18
+local FILTER_ROW_HEIGHT = 28
+
+local KIND_BITS = {
+	{ key = "object", bit = 0x00000001, label = "OBJECT", short = "OBJ" },
+	{ key = "item", bit = 0x00000002, label = "ITEM", short = "ITEM" },
+	{ key = "container", bit = 0x00000004, label = "CONTAINER", short = "CONT" },
+	{ key = "unit", bit = 0x00000008, label = "UNIT", short = "UNIT" },
+	{ key = "player", bit = 0x00000010, label = "PLAYER", short = "PLAYER" },
+	{ key = "gameobject", bit = 0x00000020, label = "GAMEOBJECT", short = "GO" },
+	{ key = "dynamicobject", bit = 0x00000040, label = "DYNAMICOBJECT", short = "DYN" },
+	{ key = "corpse", bit = 0x00000080, label = "CORPSE", short = "CORPSE" },
+}
+
+local FIELD_DEFS = {
+	{ key = "name", label = "Name", valueKind = "text", ops = {
+		{ key = "contains", label = "contains" },
+		{ key = "notContains", label = "not contains" },
+		{ key = "equals", label = "equals" },
+	} },
+	{ key = "guid", label = "GUID", valueKind = "text", ops = {
+		{ key = "equals", label = "equals" },
+		{ key = "startsWith", label = "starts with" },
+		{ key = "contains", label = "contains" },
+	} },
+	{ key = "type", label = "TypeFlags", valueKind = "number", ops = {
+		{ key = "equals", label = "equals" },
+		{ key = "hasAll", label = "has all bits" },
+		{ key = "hasAny", label = "has any bits" },
+		{ key = "hasNone", label = "has none bits" },
+	} },
+	{ key = "kind", label = "Kind", valueKind = "kind", ops = {
+		{ key = "hasAny", label = "has any" },
+		{ key = "hasAll", label = "has all" },
+		{ key = "hasNone", label = "has none" },
+	} },
+	{ key = "vtable", label = "VTable", valueKind = "number", ops = {
+		{ key = "equals", label = "equals" },
+		{ key = "notEquals", label = "not equals" },
+	} },
+	{ key = "target", label = "CurrentTarget", valueKind = "none", ops = {
+		{ key = "isTrue", label = "is true" },
+		{ key = "isFalse", label = "is false" },
+	} },
+}
+
+local FIELD_INDEX_BY_KEY = {}
+for i = 1, #FIELD_DEFS do
+	FIELD_INDEX_BY_KEY[FIELD_DEFS[i].key] = i
+end
 
 local function CreateButton(parent, text, width, onClick)
 	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -21,6 +70,19 @@ local function CreateLabel(parent, text, anchor, x, y)
 	end
 	label:SetJustifyH("LEFT")
 	return label
+end
+
+local function Track(frame, control)
+	frame.FilterControls = frame.FilterControls or {}
+	frame.FilterControls[#frame.FilterControls + 1] = control
+	return control
+end
+
+local function HideFilterControls(frame)
+	for i = 1, #(frame.FilterControls or {}) do
+		frame.FilterControls[i]:Hide()
+	end
+	frame.FilterControls = {}
 end
 
 local function Hex32(value)
@@ -48,6 +110,101 @@ end
 
 local function Lower(text)
 	return string.lower(tostring(text or ""))
+end
+
+local function MaskHas(mask, bit)
+	mask = tonumber(mask) or 0
+	bit = tonumber(bit) or 0
+	if mask <= 0 or bit <= 0 then
+		return false
+	end
+	return (mask % (bit * 2)) >= bit
+end
+
+local function AnyBits(mask, bits)
+	for i = 1, #KIND_BITS do
+		local bit = KIND_BITS[i].bit
+		if MaskHas(bits, bit) and MaskHas(mask, bit) then
+			return true
+		end
+	end
+	return false
+end
+
+local function AllBits(mask, bits)
+	local selected = false
+	for i = 1, #KIND_BITS do
+		local bit = KIND_BITS[i].bit
+		if MaskHas(bits, bit) then
+			selected = true
+			if not MaskHas(mask, bit) then
+				return false
+			end
+		end
+	end
+	return selected
+end
+
+local function NoneBits(mask, bits)
+	return not AnyBits(mask, bits)
+end
+
+local function BitsFromRule(rule)
+	local bits = 0
+	for i = 1, #KIND_BITS do
+		local item = KIND_BITS[i]
+		if rule.bits and rule.bits[item.key] then
+			bits = bits + item.bit
+		end
+	end
+	return bits
+end
+
+local function HasAnyKindSelection(rule)
+	for i = 1, #KIND_BITS do
+		if rule.bits and rule.bits[KIND_BITS[i].key] then
+			return true
+		end
+	end
+	return false
+end
+
+local function GetFieldDef(key)
+	return FIELD_DEFS[FIELD_INDEX_BY_KEY[key] or 1]
+end
+
+local function GetOpDef(fieldDef, opKey)
+	for i = 1, #(fieldDef.ops or {}) do
+		if fieldDef.ops[i].key == opKey then
+			return fieldDef.ops[i], i
+		end
+	end
+	return fieldDef.ops[1], 1
+end
+
+local function NormalizeRule(rule)
+	rule.field = rule.field or "name"
+	local fieldDef = GetFieldDef(rule.field)
+	if not FIELD_INDEX_BY_KEY[rule.field] then
+		rule.field = fieldDef.key
+	end
+	local opDef = GetOpDef(fieldDef, rule.op)
+	rule.op = opDef.key
+	rule.value = rule.value or ""
+	rule.bits = rule.bits or {}
+	return fieldDef, opDef
+end
+
+local function NewRule()
+	return { field = "name", op = "contains", value = "", bits = {} }
+end
+
+local function EnsureFilterGroups(addon)
+	addon.cgObjectFilterGroups = addon.cgObjectFilterGroups or { { rules = {} } }
+	if #addon.cgObjectFilterGroups == 0 then
+		addon.cgObjectFilterGroups[1] = { rules = {} }
+	end
+	return addon.cgObjectFilterGroups
 end
 
 local function EnsureEntries(addon)
@@ -104,24 +261,182 @@ local function TopCounts(tbl, limit)
 	return table.concat(parts, ", ")
 end
 
-local function EntryMatches(entry, filters)
-	if filters.name ~= "" and not string.find(Lower(entry.name), filters.name, 1, true) then
-		return false
+local function RuleHasValue(rule, fieldDef)
+	if fieldDef.valueKind == "none" then
+		return true
 	end
-	if filters.typeValue and entry.typeFlags ~= filters.typeValue then
-		return false
+	if fieldDef.valueKind == "kind" then
+		return HasAnyKindSelection(rule)
 	end
-	if filters.vtableValue and entry.vtable ~= filters.vtableValue then
-		return false
+	return tostring(rule.value or "") ~= ""
+end
+
+local function RuleMatches(entry, rule)
+	local fieldDef, opDef = NormalizeRule(rule)
+	if not RuleHasValue(rule, fieldDef) then
+		return true
 	end
-	if filters.currentOnly and not entry.isCurrentTarget then
-		return false
+
+	if fieldDef.key == "name" then
+		local haystack = Lower(entry.name)
+		local needle = Lower(rule.value)
+		if opDef.key == "contains" then
+			return string.find(haystack, needle, 1, true) ~= nil
+		elseif opDef.key == "notContains" then
+			return string.find(haystack, needle, 1, true) == nil
+		elseif opDef.key == "equals" then
+			return haystack == needle
+		end
+	elseif fieldDef.key == "guid" then
+		local haystack = Lower(entry.guid)
+		local needle = Lower(rule.value):gsub("^0[xX]", "")
+		if opDef.key == "equals" then
+			return haystack == needle
+		elseif opDef.key == "startsWith" then
+			return string.sub(haystack, 1, string.len(needle)) == needle
+		elseif opDef.key == "contains" then
+			return string.find(haystack, needle, 1, true) ~= nil
+		end
+	elseif fieldDef.key == "type" then
+		local value = ParseNumber(rule.value)
+		if not value then
+			return true
+		end
+		if opDef.key == "equals" then
+			return entry.typeFlags == value
+		elseif opDef.key == "hasAll" then
+			return AllBits(entry.typeFlags, value)
+		elseif opDef.key == "hasAny" then
+			return AnyBits(entry.typeFlags, value)
+		elseif opDef.key == "hasNone" then
+			return NoneBits(entry.typeFlags, value)
+		end
+	elseif fieldDef.key == "kind" then
+		local bits = BitsFromRule(rule)
+		if bits == 0 then
+			return true
+		end
+		if opDef.key == "hasAny" then
+			return AnyBits(entry.typeFlags, bits)
+		elseif opDef.key == "hasAll" then
+			return AllBits(entry.typeFlags, bits)
+		elseif opDef.key == "hasNone" then
+			return NoneBits(entry.typeFlags, bits)
+		end
+	elseif fieldDef.key == "vtable" then
+		local value = ParseNumber(rule.value)
+		if not value then
+			return true
+		end
+		if opDef.key == "equals" then
+			return entry.vtable == value
+		elseif opDef.key == "notEquals" then
+			return entry.vtable ~= value
+		end
+	elseif fieldDef.key == "target" then
+		if opDef.key == "isTrue" then
+			return entry.isCurrentTarget == true
+		elseif opDef.key == "isFalse" then
+			return entry.isCurrentTarget ~= true
+		end
+	end
+
+	return true
+end
+
+local function GroupMatches(entry, group)
+	local rules = group.rules or {}
+	if #rules == 0 then
+		return true
+	end
+	for i = 1, #rules do
+		if not RuleMatches(entry, rules[i]) then
+			return false
+		end
 	end
 	return true
 end
 
+local function EntryMatchesGroups(entry, groups)
+	if not groups or #groups == 0 then
+		return true
+	end
+	for i = 1, #groups do
+		if GroupMatches(entry, groups[i]) then
+			return true
+		end
+	end
+	return false
+end
+
+function XShowcase:AddCGObjectFilterGroup()
+	local groups = EnsureFilterGroups(self)
+	groups[#groups + 1] = { rules = {} }
+	self:RenderCGObjectFilterBuilder()
+	self:RenderCGObjectExplorer()
+end
+
+function XShowcase:RemoveCGObjectFilterGroup(groupIndex)
+	local groups = EnsureFilterGroups(self)
+	table.remove(groups, groupIndex)
+	if #groups == 0 then
+		groups[1] = { rules = {} }
+	end
+	self:RenderCGObjectFilterBuilder()
+	self:RenderCGObjectExplorer()
+end
+
+function XShowcase:AddCGObjectFilterRule(groupIndex)
+	local groups = EnsureFilterGroups(self)
+	groups[groupIndex] = groups[groupIndex] or { rules = {} }
+	groups[groupIndex].rules = groups[groupIndex].rules or {}
+	groups[groupIndex].rules[#groups[groupIndex].rules + 1] = NewRule()
+	self:RenderCGObjectFilterBuilder()
+end
+
+function XShowcase:RemoveCGObjectFilterRule(groupIndex, ruleIndex)
+	local groups = EnsureFilterGroups(self)
+	if groups[groupIndex] and groups[groupIndex].rules then
+		table.remove(groups[groupIndex].rules, ruleIndex)
+	end
+	self:RenderCGObjectFilterBuilder()
+	self:RenderCGObjectExplorer()
+end
+
+function XShowcase:ResetCGObjectFilters()
+	self.cgObjectFilterGroups = { { rules = {} } }
+	self:RenderCGObjectFilterBuilder()
+	self:RenderCGObjectExplorer()
+end
+
+function XShowcase:CycleCGObjectFilterField(groupIndex, ruleIndex)
+	local rule = self.cgObjectFilterGroups[groupIndex].rules[ruleIndex]
+	local index = FIELD_INDEX_BY_KEY[rule.field] or 1
+	index = index + 1
+	if index > #FIELD_DEFS then
+		index = 1
+	end
+	rule.field = FIELD_DEFS[index].key
+	rule.op = FIELD_DEFS[index].ops[1].key
+	rule.value = ""
+	rule.bits = {}
+	self:RenderCGObjectFilterBuilder()
+end
+
+function XShowcase:CycleCGObjectFilterOperator(groupIndex, ruleIndex)
+	local rule = self.cgObjectFilterGroups[groupIndex].rules[ruleIndex]
+	local fieldDef = GetFieldDef(rule.field)
+	local _, opIndex = GetOpDef(fieldDef, rule.op)
+	opIndex = opIndex + 1
+	if opIndex > #fieldDef.ops then
+		opIndex = 1
+	end
+	rule.op = fieldDef.ops[opIndex].key
+	self:RenderCGObjectFilterBuilder()
+	self:RenderCGObjectExplorer()
+end
+
 function XShowcase:FilterCGObjectEntries()
-	local frame = self.CGObjectExplorer
 	local snapshot = EnsureEntries(self)
 	local result = {
 		available = snapshot and snapshot.available,
@@ -134,16 +449,10 @@ function XShowcase:FilterCGObjectEntries()
 		return result
 	end
 
-	local filters = {
-		name = Lower(frame and frame.NameFilter and frame.NameFilter:GetText() or ""),
-		typeValue = ParseNumber(frame and frame.TypeFilter and frame.TypeFilter:GetText() or ""),
-		vtableValue = ParseNumber(frame and frame.VTableFilter and frame.VTableFilter:GetText() or ""),
-		currentOnly = frame and frame.CurrentOnly and frame.CurrentOnly:GetChecked() and true or false,
-	}
-
+	local groups = EnsureFilterGroups(self)
 	for i = 1, #(snapshot.entries or {}) do
 		local entry = snapshot.entries[i]
-		if EntryMatches(entry, filters) then
+		if EntryMatchesGroups(entry, groups) then
 			result.entries[#result.entries + 1] = entry
 		end
 	end
@@ -153,6 +462,116 @@ function XShowcase:FilterCGObjectEntries()
 	result.topTypes = TopCounts(snapshot.typeCounts, 5)
 	result.topVTables = TopCounts(snapshot.vtableCounts, 5)
 	return result
+end
+
+function XShowcase:RenderCGObjectFilterBuilder()
+	local frame = self.CGObjectExplorer
+	if not frame or not frame.FilterScrollChild then
+		return
+	end
+
+	HideFilterControls(frame)
+	local groups = EnsureFilterGroups(self)
+	local y = -2
+
+	for groupIndex = 1, #groups do
+		local group = groups[groupIndex]
+		group.rules = group.rules or {}
+
+		local title = Track(frame, frame.FilterScrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
+		title:SetPoint("TOPLEFT", frame.FilterScrollChild, "TOPLEFT", 0, y)
+		title:SetText("Group " .. groupIndex .. "  (rules are ANDed)")
+		title:SetJustifyH("LEFT")
+
+		local addRule = Track(frame, CreateButton(frame.FilterScrollChild, "+ Rule", 68, function() XShowcase:AddCGObjectFilterRule(groupIndex) end))
+		addRule:SetPoint("LEFT", title, "RIGHT", 12, 0)
+
+		local removeGroup = Track(frame, CreateButton(frame.FilterScrollChild, "Remove Group", 110, function() XShowcase:RemoveCGObjectFilterGroup(groupIndex) end))
+		removeGroup:SetPoint("LEFT", addRule, "RIGHT", 6, 0)
+		if #groups == 1 then
+			removeGroup:Disable()
+		end
+
+		y = y - 28
+		if #group.rules == 0 then
+			local empty = Track(frame, frame.FilterScrollChild:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
+			empty:SetPoint("TOPLEFT", frame.FilterScrollChild, "TOPLEFT", 18, y)
+			empty:SetText("No rules in this group: matches everything. Add a rule to constrain it.")
+			empty:SetJustifyH("LEFT")
+			y = y - 22
+		end
+
+		for ruleIndex = 1, #group.rules do
+			local rule = group.rules[ruleIndex]
+			local fieldDef, opDef = NormalizeRule(rule)
+
+			local andText = Track(frame, frame.FilterScrollChild:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
+			andText:SetPoint("TOPLEFT", frame.FilterScrollChild, "TOPLEFT", 18, y - 5)
+			andText:SetText(ruleIndex == 1 and "WHERE" or "AND")
+
+			local fieldButton = Track(frame, CreateButton(frame.FilterScrollChild, fieldDef.label, 112, function() XShowcase:CycleCGObjectFilterField(groupIndex, ruleIndex) end))
+			fieldButton:SetPoint("TOPLEFT", frame.FilterScrollChild, "TOPLEFT", 72, y)
+
+			local opButton = Track(frame, CreateButton(frame.FilterScrollChild, opDef.label, 118, function() XShowcase:CycleCGObjectFilterOperator(groupIndex, ruleIndex) end))
+			opButton:SetPoint("LEFT", fieldButton, "RIGHT", 6, 0)
+
+			if fieldDef.valueKind == "kind" then
+				local previous = opButton
+				for i = 1, #KIND_BITS do
+					local item = KIND_BITS[i]
+					local check = Track(frame, CreateFrame("CheckButton", nil, frame.FilterScrollChild, "UICheckButtonTemplate"))
+					check:SetWidth(22)
+					check:SetHeight(22)
+					check:SetPoint("LEFT", previous, "RIGHT", i == 1 and 8 or 28, 0)
+					check:SetChecked(rule.bits and rule.bits[item.key] and 1 or nil)
+					check:SetScript("OnClick", function(self)
+						rule.bits = rule.bits or {}
+						rule.bits[item.key] = self:GetChecked() and true or nil
+						XShowcase:RenderCGObjectExplorer()
+					end)
+
+					local label = Track(frame, frame.FilterScrollChild:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+					label:SetPoint("LEFT", check, "RIGHT", -2, 0)
+					label:SetText(item.short)
+					previous = label
+				end
+			elseif fieldDef.valueKind == "none" then
+				local noValue = Track(frame, frame.FilterScrollChild:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
+				noValue:SetPoint("LEFT", opButton, "RIGHT", 10, 0)
+				noValue:SetText("no value")
+			else
+				local edit = Track(frame, CreateFrame("EditBox", nil, frame.FilterScrollChild, "InputBoxTemplate"))
+				edit:SetWidth(fieldDef.valueKind == "text" and 260 or 120)
+				edit:SetHeight(22)
+				edit:SetAutoFocus(false)
+				edit:SetPoint("LEFT", opButton, "RIGHT", 8, 0)
+				edit:SetText(rule.value or "")
+				edit:SetScript("OnTextChanged", function(self)
+					rule.value = self:GetText() or ""
+				end)
+				edit:SetScript("OnEnterPressed", function(self)
+					self:ClearFocus()
+					XShowcase:RenderCGObjectExplorer()
+				end)
+				edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+			end
+
+			local removeRule = Track(frame, CreateButton(frame.FilterScrollChild, "x", 26, function() XShowcase:RemoveCGObjectFilterRule(groupIndex, ruleIndex) end))
+			removeRule:SetPoint("TOPRIGHT", frame.FilterScrollChild, "TOPRIGHT", -8, y)
+
+			y = y - FILTER_ROW_HEIGHT
+		end
+
+		if groupIndex < #groups then
+			local orText = Track(frame, frame.FilterScrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
+			orText:SetPoint("TOPLEFT", frame.FilterScrollChild, "TOPLEFT", 0, y - 2)
+			orText:SetText("OR")
+			y = y - 24
+		end
+		y = y - 6
+	end
+
+	frame.FilterScrollChild:SetHeight(math.max(-y + 8, 128))
 end
 
 local function SetColumnText(row, index, text)
@@ -212,6 +631,7 @@ function XShowcase:RefreshCGObjectExplorer()
 	if self.cgObjectSnapshot then
 		self.cgObjectSnapshot.entriesLoaded = false
 	end
+	self:RenderCGObjectFilterBuilder()
 	self:RenderCGObjectExplorer()
 end
 
@@ -222,8 +642,8 @@ function XShowcase:CreateCGObjectExplorer()
 
 	local frame = CreateFrame("Frame", "XShowcase_CGObjectExplorer", UIParent)
 	self.CGObjectExplorer = frame
-	frame:SetWidth(960)
-	frame:SetHeight(620)
+	frame:SetWidth(1040)
+	frame:SetHeight(700)
 	frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 	frame:SetFrameStrata("DIALOG")
 	frame:SetFrameLevel(30)
@@ -261,51 +681,37 @@ function XShowcase:CreateCGObjectExplorer()
 	frame.ApplyButton = CreateButton(frame, "Apply Filters", 104, function() XShowcase:RenderCGObjectExplorer() end)
 	frame.ApplyButton:SetPoint("LEFT", frame.RefreshButton, "RIGHT", 8, 0)
 
+	frame.AddGroupButton = CreateButton(frame, "+ OR Group", 102, function() XShowcase:AddCGObjectFilterGroup() end)
+	frame.AddGroupButton:SetPoint("LEFT", frame.ApplyButton, "RIGHT", 8, 0)
+
+	frame.ResetButton = CreateButton(frame, "Reset Filters", 104, function() XShowcase:ResetCGObjectFilters() end)
+	frame.ResetButton:SetPoint("LEFT", frame.AddGroupButton, "RIGHT", 8, 0)
+
 	frame.CopyButton = CreateButton(frame, "Copy Text View", 118, function()
 		if XShowcase.OpenCopyDialog then
 			XShowcase:OpenCopyDialog("CGObject text view", XShowcase:BuildCGObjectText(80))
 		end
 	end)
-	frame.CopyButton:SetPoint("LEFT", frame.ApplyButton, "RIGHT", 8, 0)
+	frame.CopyButton:SetPoint("LEFT", frame.ResetButton, "RIGHT", 8, 0)
 
-	frame.NameFilter = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-	frame.NameFilter:SetWidth(210)
-	frame.NameFilter:SetHeight(22)
-	frame.NameFilter:SetAutoFocus(false)
-	frame.NameFilter:SetPoint("TOPLEFT", frame.RefreshButton, "BOTTOMLEFT", 0, -22)
-	frame.NameFilter:SetScript("OnEnterPressed", function(self) self:ClearFocus(); XShowcase:RenderCGObjectExplorer() end)
-	frame.NameFilter:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-	CreateLabel(frame, "Name contains", frame.NameFilter, 0, 2)
+	local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	hint:SetPoint("TOPLEFT", frame.RefreshButton, "BOTTOMLEFT", 0, -6)
+	hint:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+	hint:SetJustifyH("LEFT")
+	hint:SetText("Filters: rules inside a group are ANDed; groups are ORed. Click Field/Operator buttons to cycle. KIND checkboxes match selected bitfields.")
 
-	frame.TypeFilter = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-	frame.TypeFilter:SetWidth(110)
-	frame.TypeFilter:SetHeight(22)
-	frame.TypeFilter:SetAutoFocus(false)
-	frame.TypeFilter:SetPoint("LEFT", frame.NameFilter, "RIGHT", 18, 0)
-	frame.TypeFilter:SetScript("OnEnterPressed", function(self) self:ClearFocus(); XShowcase:RenderCGObjectExplorer() end)
-	frame.TypeFilter:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-	CreateLabel(frame, "Type exact", frame.TypeFilter, 0, 2)
+	frame.FilterScroll = CreateFrame("ScrollFrame", "XShowcase_CGObjectFilterScroll", frame, "UIPanelScrollFrameTemplate")
+	frame.FilterScroll:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -6)
+	frame.FilterScroll:SetPoint("RIGHT", frame, "RIGHT", -34, 0)
+	frame.FilterScroll:SetHeight(146)
 
-	frame.VTableFilter = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-	frame.VTableFilter:SetWidth(110)
-	frame.VTableFilter:SetHeight(22)
-	frame.VTableFilter:SetAutoFocus(false)
-	frame.VTableFilter:SetPoint("LEFT", frame.TypeFilter, "RIGHT", 18, 0)
-	frame.VTableFilter:SetScript("OnEnterPressed", function(self) self:ClearFocus(); XShowcase:RenderCGObjectExplorer() end)
-	frame.VTableFilter:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-	CreateLabel(frame, "VTable exact", frame.VTableFilter, 0, 2)
-
-	frame.CurrentOnly = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-	frame.CurrentOnly:SetWidth(24)
-	frame.CurrentOnly:SetHeight(24)
-	frame.CurrentOnly:SetPoint("LEFT", frame.VTableFilter, "RIGHT", 24, 0)
-	frame.CurrentOnly:SetScript("OnClick", function() XShowcase:RenderCGObjectExplorer() end)
-	frame.CurrentOnlyLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	frame.CurrentOnlyLabel:SetPoint("LEFT", frame.CurrentOnly, "RIGHT", 2, 0)
-	frame.CurrentOnlyLabel:SetText("current target only")
+	frame.FilterScrollChild = CreateFrame("Frame", nil, frame.FilterScroll)
+	frame.FilterScrollChild:SetWidth(960)
+	frame.FilterScrollChild:SetHeight(128)
+	frame.FilterScroll:SetScrollChild(frame.FilterScrollChild)
 
 	frame.Status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	frame.Status:SetPoint("TOPLEFT", frame.NameFilter, "BOTTOMLEFT", 0, -10)
+	frame.Status:SetPoint("TOPLEFT", frame.FilterScroll, "BOTTOMLEFT", 0, -8)
 	frame.Status:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
 	frame.Status:SetJustifyH("LEFT")
 	frame.Status:SetText("Refresh to load CGObject snapshot.")
@@ -326,16 +732,16 @@ function XShowcase:CreateCGObjectExplorer()
 	frame.Scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -34, 18)
 
 	frame.ScrollChild = CreateFrame("Frame", nil, frame.Scroll)
-	frame.ScrollChild:SetWidth(880)
+	frame.ScrollChild:SetWidth(960)
 	frame.ScrollChild:SetHeight(400)
 	frame.Scroll:SetScrollChild(frame.ScrollChild)
 
 	frame.Rows = {}
-	local widths = { 44, 90, 210, 90, 62, 150, 320 }
+	local widths = { 44, 90, 210, 90, 62, 150, 360 }
 	for i = 1, MAX_RENDERED_ROWS do
 		local row = CreateFrame("Frame", nil, frame.ScrollChild)
 		row:SetHeight(ROW_HEIGHT)
-		row:SetWidth(880)
+		row:SetWidth(960)
 		if i == 1 then
 			row:SetPoint("TOPLEFT", frame.ScrollChild, "TOPLEFT", 0, 0)
 		else
@@ -364,6 +770,9 @@ function XShowcase:CreateCGObjectExplorer()
 		if self.ScrollChild then
 			self.ScrollChild:SetWidth(width - 80)
 		end
+		if self.FilterScrollChild then
+			self.FilterScrollChild:SetWidth(width - 80)
+		end
 	end)
 
 	frame:Hide()
@@ -374,6 +783,7 @@ function XShowcase:OpenCGObjectExplorer()
 	local frame = self:CreateCGObjectExplorer()
 	frame:Show()
 	frame:Raise()
+	self:RenderCGObjectFilterBuilder()
 	self:RefreshCGObjectExplorer()
 	return frame
 end
