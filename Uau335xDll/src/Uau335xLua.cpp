@@ -57,6 +57,13 @@ namespace
         uint32_t typeFlags = 0;
         uintptr_t vtable = 0;
         bool isCurrentTarget = false;
+        bool canTarget = false;
+        bool hasReactionToPlayer = false;
+        int32_t reactionToPlayer = -1;
+        bool isEnemyToPlayer = false;
+        bool isFriendToPlayer = false;
+        bool playerCanAttack = false;
+        bool playerCanAssist = false;
         char name[kCgObjectSnapshotNameSize] = {};
     };
 
@@ -248,6 +255,19 @@ namespace
         row.typeFlags = Uau335x_CGObject__GetTypeFlags(object);
         row.vtable = Uau335x_CGObject__GetVTable(object);
         row.isCurrentTarget = context->hasCurrentTarget && SameGuid(guid, context->currentTarget);
+        row.canTarget = Uau335x_CGObject__CanTarget(object) != 0;
+
+        if ((row.typeFlags & 0x00000008u) != 0)
+        {
+            row.hasReactionToPlayer = Uau335x_CGUnit__GetReactionToPlayer(object, &row.reactionToPlayer) != 0;
+            if (row.hasReactionToPlayer)
+            {
+                row.isEnemyToPlayer = row.reactionToPlayer < 2;
+                row.isFriendToPlayer = row.reactionToPlayer >= 4;
+            }
+            row.playerCanAttack = Uau335x_CGUnit__PlayerCanAttack(object) != 0;
+            row.playerCanAssist = Uau335x_CGUnit__PlayerCanAssist(object) != 0;
+        }
 
         if (!Uau335x_CGObject__CopyName(object, row.name, static_cast<uint32_t>(sizeof(row.name))))
             row.name[0] = '\0';
@@ -363,6 +383,21 @@ namespace
         return 2;
     }
 
+    int __cdecl Lua_Uau335x_ObjectClient__GetActivePlayerGuid(int luaState)
+    {
+        Uau335x_Guid guid = {};
+        if (!Uau335x_ObjectClient__GetActivePlayerGuid(&guid))
+        {
+            LuaPushNil(luaState);
+            LuaPushNil(luaState);
+            return 2;
+        }
+
+        PushUInt32(luaState, guid.low);
+        PushUInt32(luaState, guid.high);
+        return 2;
+    }
+
     int __cdecl Lua_Uau335x_ObjectClient__RefreshCGObjectSnapshot(int luaState)
     {
         g_cgObjectSnapshot.clear();
@@ -405,7 +440,17 @@ namespace
         PushUInt32(luaState, row.typeFlags);
         PushPointer32(luaState, row.vtable);
         PushTruthy(luaState, row.isCurrentTarget);
-        return 6;
+        PushTruthy(luaState, row.canTarget);
+        PushTruthy(luaState, row.hasReactionToPlayer);
+        if (row.hasReactionToPlayer)
+            LuaPushInteger(luaState, row.reactionToPlayer);
+        else
+            LuaPushNil(luaState);
+        PushTruthy(luaState, row.isEnemyToPlayer);
+        PushTruthy(luaState, row.isFriendToPlayer);
+        PushTruthy(luaState, row.playerCanAttack);
+        PushTruthy(luaState, row.playerCanAssist);
+        return 13;
     }
 
     void RegisterUau335xLuaFunctions() noexcept
@@ -424,6 +469,7 @@ namespace
         FrameScriptRegisterFunction("GetUau335xFeatures", reinterpret_cast<void*>(&Lua_GetUau335xFeatures));
         FrameScriptRegisterFunction("HasUau335xFeature", reinterpret_cast<void*>(&Lua_HasUau335xFeature));
         FrameScriptRegisterFunction("Uau335x_CGGameUI__GetCurrentTargetGuid", reinterpret_cast<void*>(&Lua_Uau335x_CGGameUI__GetCurrentTargetGuid));
+        FrameScriptRegisterFunction("Uau335x_ObjectClient__GetActivePlayerGuid", reinterpret_cast<void*>(&Lua_Uau335x_ObjectClient__GetActivePlayerGuid));
         FrameScriptRegisterFunction("Uau335x_ObjectClient__RefreshCGObjectSnapshot", reinterpret_cast<void*>(&Lua_Uau335x_ObjectClient__RefreshCGObjectSnapshot));
         FrameScriptRegisterFunction("Uau335x_ObjectClient__GetCGObjectSnapshotCount", reinterpret_cast<void*>(&Lua_Uau335x_ObjectClient__GetCGObjectSnapshotCount));
         FrameScriptRegisterFunction("Uau335x_ObjectClient__WasCGObjectSnapshotTruncated", reinterpret_cast<void*>(&Lua_Uau335x_ObjectClient__WasCGObjectSnapshotTruncated));

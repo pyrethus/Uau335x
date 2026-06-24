@@ -78,6 +78,42 @@ UAU335X_API int __cdecl Uau335x_CGObject__CopyName(
 UAU335X_API uintptr_t __cdecl Uau335x_CGObject__GetVTable(
     const Uau335x_CGObject* object
 );
+UAU335X_API int __cdecl Uau335x_CGObject__CanTarget(
+    const Uau335x_CGObject* object
+);
+UAU335X_API int __cdecl Uau335x_ObjectClient__GetActivePlayerGuid(
+    Uau335x_Guid* outGuid
+);
+UAU335X_API Uau335x_CGObject* __cdecl Uau335x_ObjectClient__FindActivePlayerObject(void);
+UAU335X_API int __cdecl Uau335x_CGUnit__GetReactionTo(
+    const Uau335x_CGObject* self,
+    const Uau335x_CGObject* other,
+    int32_t* outReaction
+);
+UAU335X_API int __cdecl Uau335x_CGUnit__CanAttack(
+    const Uau335x_CGObject* self,
+    const Uau335x_CGObject* other
+);
+UAU335X_API int __cdecl Uau335x_CGUnit__CanAssist(
+    const Uau335x_CGObject* self,
+    const Uau335x_CGObject* other
+);
+UAU335X_API int __cdecl Uau335x_CGUnit__GetReactionToPlayer(
+    const Uau335x_CGObject* object,
+    int32_t* outReaction
+);
+UAU335X_API int __cdecl Uau335x_CGUnit__IsEnemyToPlayer(
+    const Uau335x_CGObject* object
+);
+UAU335X_API int __cdecl Uau335x_CGUnit__IsFriendToPlayer(
+    const Uau335x_CGObject* object
+);
+UAU335X_API int __cdecl Uau335x_CGUnit__PlayerCanAttack(
+    const Uau335x_CGObject* object
+);
+UAU335X_API int __cdecl Uau335x_CGUnit__PlayerCanAssist(
+    const Uau335x_CGObject* object
+);
 UAU335X_API int __cdecl Uau335x_CGGameUI__GetCurrentTargetGuid(
     Uau335x_Guid* outGuid
 );

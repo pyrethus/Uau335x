@@ -42,6 +42,26 @@ namespace
             ObjectClient__FindObjectByGuidAndTypeMask_candidate_ADDR
         );
 
+    auto ObjectClient__GetActivePlayerGuid_native =
+        reinterpret_cast<ObjectClient__GetActivePlayerGuid_candidate_fn>(
+            ObjectClient__GetActivePlayerGuid_candidate_ADDR
+        );
+
+    auto CGUnit__GetReactionTo_native =
+        reinterpret_cast<CGUnit__GetReactionTo_candidate_fn>(
+            CGUnit__GetReactionTo_candidate_ADDR
+        );
+
+    auto CGUnit__CanAttack_native =
+        reinterpret_cast<CGUnit__CanAttack_candidate_fn>(
+            CGUnit__CanAttack_candidate_ADDR
+        );
+
+    auto CGUnit__CanAssist_native =
+        reinterpret_cast<CGUnit__CanAssist_candidate_fn>(
+            CGUnit__CanAssist_candidate_ADDR
+        );
+
     template <typename Fn>
     Fn CGObject__VTableFn(const CGObject_C_candidate* object, uint32 offset) noexcept
     {
@@ -51,6 +71,45 @@ namespace
         const auto vtable = reinterpret_cast<uintptr32>(object->vtable);
         const auto slot = reinterpret_cast<Fn*>(vtable + offset);
         return *slot;
+    }
+
+    bool NativeObjectHasType(const CGObject_C_candidate* object, uint32_t requiredTypeMask) noexcept
+    {
+        if (object == nullptr || object->data == nullptr)
+            return false;
+        return (object->data->objectTypeFlags & requiredTypeMask) != 0;
+    }
+
+    bool NativeObjectIsUnit(const CGObject_C_candidate* object) noexcept
+    {
+        return NativeObjectHasType(object, 0x00000008u) && object->unitFields != nullptr;
+    }
+
+    bool ReadActivePlayerGuid(Uau335x_Guid* outGuid) noexcept
+    {
+        if (outGuid == nullptr)
+            return false;
+
+        outGuid->low = 0;
+        outGuid->high = 0;
+
+        const uint64 guid64 = ObjectClient__GetActivePlayerGuid_native();
+        outGuid->low = static_cast<uint32_t>(guid64 & 0xFFFFFFFFull);
+        outGuid->high = static_cast<uint32_t>((guid64 >> 32) & 0xFFFFFFFFull);
+        return outGuid->low != 0 || outGuid->high != 0;
+    }
+
+    CGObject_C_candidate* FindActivePlayerObjectNative() noexcept
+    {
+        Uau335x_Guid playerGuid = {};
+        if (!ReadActivePlayerGuid(&playerGuid))
+            return nullptr;
+
+        return ObjectClient__FindObjectByGuidAndTypeMask_native(
+            playerGuid.low,
+            playerGuid.high,
+            0x00000008u
+        );
     }
 
     int __cdecl EnumObjectsThunk(uint32 guidLow, uint32 guidHigh, void* userData)
@@ -246,4 +305,199 @@ extern "C" UAU335X_API int __cdecl Uau335x_CGGameUI__GetCurrentTargetGuid(
         outGuid->high = 0;
         return 0;
     }
+}
+
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGObject__CanTarget(
+    const Uau335x_CGObject* object
+)
+{
+    auto* native = const_cast<CGObject_C_candidate*>(AsNativeObject(object));
+    if (native == nullptr || !IsSupportedClient())
+        return 0;
+
+    __try
+    {
+        const auto canTarget = CGObject__VTableFn<CGObject__CanTarget_candidate_fn>(
+            native,
+            CGObject__VTable_CanTarget_candidate_OFFSET
+        );
+        if (canTarget == nullptr)
+            return 0;
+        return canTarget(native) != 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return 0;
+    }
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_ObjectClient__GetActivePlayerGuid(
+    Uau335x_Guid* outGuid
+)
+{
+    if (outGuid == nullptr || !IsSupportedClient())
+        return 0;
+
+    __try
+    {
+        return ReadActivePlayerGuid(outGuid) ? 1 : 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        outGuid->low = 0;
+        outGuid->high = 0;
+        return 0;
+    }
+}
+
+extern "C" UAU335X_API Uau335x_CGObject* __cdecl Uau335x_ObjectClient__FindActivePlayerObject(void)
+{
+    if (!IsSupportedClient())
+        return nullptr;
+
+    __try
+    {
+        return AsPublicObject(FindActivePlayerObjectNative());
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return nullptr;
+    }
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGUnit__GetReactionTo(
+    const Uau335x_CGObject* self,
+    const Uau335x_CGObject* other,
+    int32_t* outReaction
+)
+{
+    if (outReaction == nullptr || !IsSupportedClient())
+        return 0;
+
+    *outReaction = -1;
+    auto* nativeSelf = const_cast<CGObject_C_candidate*>(AsNativeObject(self));
+    auto* nativeOther = const_cast<CGObject_C_candidate*>(AsNativeObject(other));
+    if (!NativeObjectIsUnit(nativeSelf) || !NativeObjectIsUnit(nativeOther))
+        return 0;
+
+    __try
+    {
+        *outReaction = CGUnit__GetReactionTo_native(nativeSelf, nativeOther);
+        return 1;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        *outReaction = -1;
+        return 0;
+    }
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGUnit__CanAttack(
+    const Uau335x_CGObject* self,
+    const Uau335x_CGObject* other
+)
+{
+    if (!IsSupportedClient())
+        return 0;
+
+    auto* nativeSelf = const_cast<CGObject_C_candidate*>(AsNativeObject(self));
+    auto* nativeOther = const_cast<CGObject_C_candidate*>(AsNativeObject(other));
+    if (!NativeObjectIsUnit(nativeSelf) || !NativeObjectIsUnit(nativeOther))
+        return 0;
+
+    __try
+    {
+        return CGUnit__CanAttack_native(nativeSelf, nativeOther) != 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return 0;
+    }
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGUnit__CanAssist(
+    const Uau335x_CGObject* self,
+    const Uau335x_CGObject* other
+)
+{
+    if (!IsSupportedClient())
+        return 0;
+
+    auto* nativeSelf = const_cast<CGObject_C_candidate*>(AsNativeObject(self));
+    auto* nativeOther = const_cast<CGObject_C_candidate*>(AsNativeObject(other));
+    if (!NativeObjectIsUnit(nativeSelf) || !NativeObjectIsUnit(nativeOther))
+        return 0;
+
+    __try
+    {
+        return CGUnit__CanAssist_native(nativeSelf, nativeOther, 0) != 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return 0;
+    }
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGUnit__GetReactionToPlayer(
+    const Uau335x_CGObject* object,
+    int32_t* outReaction
+)
+{
+    if (outReaction == nullptr || !IsSupportedClient())
+        return 0;
+
+    Uau335x_CGObject* player = Uau335x_ObjectClient__FindActivePlayerObject();
+    if (player == nullptr)
+        return 0;
+
+    return Uau335x_CGUnit__GetReactionTo(object, player, outReaction);
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGUnit__IsEnemyToPlayer(
+    const Uau335x_CGObject* object
+)
+{
+    int32_t reaction = -1;
+    if (!Uau335x_CGUnit__GetReactionToPlayer(object, &reaction))
+        return 0;
+    return reaction < 2;
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGUnit__IsFriendToPlayer(
+    const Uau335x_CGObject* object
+)
+{
+    int32_t reaction = -1;
+    if (!Uau335x_CGUnit__GetReactionToPlayer(object, &reaction))
+        return 0;
+    return reaction >= 4;
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGUnit__PlayerCanAttack(
+    const Uau335x_CGObject* object
+)
+{
+    if (!IsSupportedClient())
+        return 0;
+
+    Uau335x_CGObject* player = Uau335x_ObjectClient__FindActivePlayerObject();
+    if (player == nullptr)
+        return 0;
+
+    return Uau335x_CGUnit__CanAttack(player, object);
+}
+
+extern "C" UAU335X_API int __cdecl Uau335x_CGUnit__PlayerCanAssist(
+    const Uau335x_CGObject* object
+)
+{
+    if (!IsSupportedClient())
+        return 0;
+
+    Uau335x_CGObject* player = Uau335x_ObjectClient__FindActivePlayerObject();
+    if (player == nullptr)
+        return 0;
+
+    return Uau335x_CGUnit__CanAssist(player, object);
 }

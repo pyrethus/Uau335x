@@ -46,6 +46,8 @@ typedef CGObject_C_candidate *(__thiscall *ObjectClientContext__LookupObjectByGu
     GuidPair_candidate *guidPair
 );
 
+typedef uint64 (__cdecl *ObjectClient__GetActivePlayerGuid_candidate_fn)(void);
+
 /*
  * CGGameUI targeting/selection helpers.
  */
@@ -116,6 +118,35 @@ typedef uint32 (__thiscall *CGObject__StatePredicate_candidate_fn)(
     CGObject_C_candidate *self
 );
 
+/*
+ * CGUnit relationship helpers recovered from FrameScript Unit* API paths.
+ */
+typedef int32 (__thiscall *CGUnit__GetReactionTo_candidate_fn)(
+    CGObject_C_candidate *self,
+    CGObject_C_candidate *other
+);
+
+typedef uint8 (__thiscall *CGUnit__CanAttack_candidate_fn)(
+    CGObject_C_candidate *self,
+    CGObject_C_candidate *other
+);
+
+typedef uint8 (__thiscall *CGUnit__CanAssist_candidate_fn)(
+    CGObject_C_candidate *self,
+    CGObject_C_candidate *other,
+    uint8 relaxed
+);
+
+typedef uint8 (__thiscall *CGUnit__IsFriendLike_candidate_fn)(
+    CGObject_C_candidate *self,
+    CGObject_C_candidate *other
+);
+
+typedef uint8 (__thiscall *CGUnit__IsEnemyLike_candidate_fn)(
+    CGObject_C_candidate *self,
+    CGObject_C_candidate *other
+);
+
 #ifdef __cplusplus
 }
 #endif
@@ -126,6 +157,7 @@ typedef uint32 (__thiscall *CGObject__StatePredicate_candidate_fn)(
 #define ObjectClient__EnumObjects_candidate_ADDR                  0x004D4B30u
 #define ObjectClient__FindObjectByGuidAndTypeMask_candidate_ADDR  0x004D4DB0u
 #define ObjectClientContext__LookupObjectByGuid_candidate_ADDR    0x004D4BB0u
+#define ObjectClient__GetActivePlayerGuid_candidate_ADDR          0x004D3790u
 
 #define CGGameUI__FindTargetByNameCallback_candidate_ADDR         0x0051FFE0u
 #define CGGameUI__FindTargetGuidByNameOrToken_candidate_ADDR      0x00520190u
@@ -137,6 +169,12 @@ typedef uint32 (__thiscall *CGObject__StatePredicate_candidate_fn)(
 #define GameUI_HandleGuidActionPayload_candidate_ADDR             0x00527870u
 
 #define NetClient__SendCMSG_SET_SELECTION_candidate_ADDR          0x00518DC0u
+
+#define CGUnit__IsFriendLike_candidate_ADDR                       0x00514050u
+#define CGUnit__IsEnemyLike_candidate_ADDR                        0x00514080u
+#define CGUnit__GetReactionTo_candidate_ADDR                      0x007251C0u
+#define CGUnit__CanAssist_candidate_ADDR                          0x007293D0u
+#define CGUnit__CanAttack_candidate_ADDR                          0x00729740u
 
 /*
  * Native globals.
