@@ -9,10 +9,10 @@
 Core.lua
 Runtime.lua
 TestHarness.lua
-Tests/RuntimeTests.lua
-Tests/FeatureTests.lua
-Tests/UiStateTests.lua
-Showcases/RuntimeShowcase.lua
-Showcases/UiStateShowcase.lua
+Tests\RuntimeTests.lua
+Tests\FeatureTests.lua
+Tests\UiStateTests.lua
+Showcases\RuntimeShowcase.lua
+Showcases\UiStateShowcase.lua
 CopyDialog.lua
 UI.lua
