@@ -70,6 +70,12 @@ XShowcase:RegisterTestSuite({
 				if type(entry.name) ~= "string" or type(entry.guidLow) ~= "number" or type(entry.guidHigh) ~= "number" or type(entry.typeFlags) ~= "number" then
 					return addon:Fail("First CGObject entry has unexpected field types.")
 				end
+				if entry.hasPosition and (type(entry.x) ~= "number" or type(entry.y) ~= "number" or type(entry.z) ~= "number") then
+					return addon:Fail("First CGObject entry has unexpected position field types.")
+				end
+				if entry.hasDistanceToPlayer and (type(entry.distanceSquaredToPlayer) ~= "number" or type(entry.distanceToPlayer) ~= "number") then
+					return addon:Fail("First CGObject entry has unexpected distance field types.")
+				end
 				return addon:Pass("First CGObject entry decoded.", "guid=" .. tostring(entry.guid) .. ", name=" .. tostring(entry.name))
 			end,
 		},

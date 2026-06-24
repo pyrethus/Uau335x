@@ -158,7 +158,9 @@ function XShowcase:GetCGObjectSnapshotEntry(index)
 	local ok, name, low, high, typeFlags, vtable, isCurrentTarget,
 		canTarget, hasReactionToPlayer, reactionToPlayer,
 		isEnemyToPlayer, isFriendToPlayer, playerCanAttack, playerCanAssist,
-		hasCreatureTypeId, creatureTypeId =
+		hasCreatureTypeId, creatureTypeId,
+		hasPosition, x, y, z,
+		hasDistanceToPlayer, distanceSquaredToPlayer, distanceToPlayer =
 		SafeCall(_G.Uau335x_ObjectClient__GetCGObjectSnapshotEntry, index)
 	if not ok or name == nil then
 		return nil
@@ -167,6 +169,13 @@ function XShowcase:GetCGObjectSnapshotEntry(index)
 	local reaction = tonumber(reactionToPlayer)
 	local hasCreatureType = BoolResult(hasCreatureTypeId)
 	local creatureType = tonumber(creatureTypeId)
+	local positionAvailable = BoolResult(hasPosition)
+	local distanceAvailable = BoolResult(hasDistanceToPlayer)
+	local posX = tonumber(x)
+	local posY = tonumber(y)
+	local posZ = tonumber(z)
+	local distSquared = tonumber(distanceSquaredToPlayer)
+	local dist = tonumber(distanceToPlayer)
 	return {
 		index = index,
 		name = tostring(name or ""),
@@ -188,6 +197,13 @@ function XShowcase:GetCGObjectSnapshotEntry(index)
 		hasCreatureTypeId = hasCreatureType,
 		creatureTypeId = creatureType,
 		creatureTypeName = hasCreatureType and CreatureTypeIdToName(creatureType) or "",
+		hasPosition = positionAvailable,
+		x = positionAvailable and posX or nil,
+		y = positionAvailable and posY or nil,
+		z = positionAvailable and posZ or nil,
+		hasDistanceToPlayer = distanceAvailable,
+		distanceSquaredToPlayer = distanceAvailable and distSquared or nil,
+		distanceToPlayer = distanceAvailable and dist or nil,
 	}
 end
 

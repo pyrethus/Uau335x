@@ -11,6 +11,10 @@ local TABLE_COLUMNS = {
 	{ label = "TYPE", width = 82, copyWidth = 10, justify = "LEFT" },
 	{ label = "KIND", width = 150, copyWidth = 18, justify = "LEFT" },
 	{ label = "CREATURE", width = 112, copyWidth = 16, justify = "LEFT" },
+	{ label = "DIST", width = 60, copyWidth = 8, justify = "RIGHT" },
+	{ label = "X", width = 72, copyWidth = 9, justify = "RIGHT" },
+	{ label = "Y", width = 72, copyWidth = 9, justify = "RIGHT" },
+	{ label = "Z", width = 72, copyWidth = 9, justify = "RIGHT" },
 	{ label = "VTABLE", width = 86, copyWidth = 10, justify = "LEFT" },
 	{ label = "SEL", width = 34, copyWidth = 3, justify = "CENTER" },
 	{ label = "TGT", width = 34, copyWidth = 3, justify = "CENTER" },
@@ -78,6 +82,45 @@ local FIELD_DEFS = {
 		{ key = "atMost", label = "at most" },
 		{ key = "greaterThan", label = "greater than" },
 		{ key = "atLeast", label = "at least" },
+	} },
+	{ key = "hasPosition", label = "HasPosition", valueKind = "none", ops = {
+		{ key = "isTrue", label = "is true" },
+		{ key = "isFalse", label = "is false" },
+	} },
+	{ key = "distance", label = "Distance", valueKind = "number", ops = {
+		{ key = "lessThan", label = "less than" },
+		{ key = "atMost", label = "at most" },
+		{ key = "greaterThan", label = "greater than" },
+		{ key = "atLeast", label = "at least" },
+		{ key = "equals", label = "equals" },
+	} },
+	{ key = "distanceSquared", label = "Distance2", valueKind = "number", ops = {
+		{ key = "lessThan", label = "less than" },
+		{ key = "atMost", label = "at most" },
+		{ key = "greaterThan", label = "greater than" },
+		{ key = "atLeast", label = "at least" },
+		{ key = "equals", label = "equals" },
+	} },
+	{ key = "x", label = "X", valueKind = "number", ops = {
+		{ key = "lessThan", label = "less than" },
+		{ key = "atMost", label = "at most" },
+		{ key = "greaterThan", label = "greater than" },
+		{ key = "atLeast", label = "at least" },
+		{ key = "equals", label = "equals" },
+	} },
+	{ key = "y", label = "Y", valueKind = "number", ops = {
+		{ key = "lessThan", label = "less than" },
+		{ key = "atMost", label = "at most" },
+		{ key = "greaterThan", label = "greater than" },
+		{ key = "atLeast", label = "at least" },
+		{ key = "equals", label = "equals" },
+	} },
+	{ key = "z", label = "Z", valueKind = "number", ops = {
+		{ key = "lessThan", label = "less than" },
+		{ key = "atMost", label = "at most" },
+		{ key = "greaterThan", label = "greater than" },
+		{ key = "atLeast", label = "at least" },
+		{ key = "equals", label = "equals" },
 	} },
 	{ key = "vtable", label = "VTable", valueKind = "number", ops = {
 		{ key = "equals", label = "equals" },
@@ -456,6 +499,23 @@ local function RuleMatches(entry, rule)
 	elseif fieldDef.key == "creatureTypeId" then
 		local value = ParseNumber(rule.value)
 		return NumberFieldMatches(entry.hasCreatureTypeId and entry.creatureTypeId or nil, value, opDef.key)
+	elseif fieldDef.key == "hasPosition" then
+		return BooleanFieldMatches(entry.hasPosition, opDef.key)
+	elseif fieldDef.key == "distance" then
+		local value = ParseNumber(rule.value)
+		return NumberFieldMatches(entry.hasDistanceToPlayer and entry.distanceToPlayer or nil, value, opDef.key)
+	elseif fieldDef.key == "distanceSquared" then
+		local value = ParseNumber(rule.value)
+		return NumberFieldMatches(entry.hasDistanceToPlayer and entry.distanceSquaredToPlayer or nil, value, opDef.key)
+	elseif fieldDef.key == "x" then
+		local value = ParseNumber(rule.value)
+		return NumberFieldMatches(entry.hasPosition and entry.x or nil, value, opDef.key)
+	elseif fieldDef.key == "y" then
+		local value = ParseNumber(rule.value)
+		return NumberFieldMatches(entry.hasPosition and entry.y or nil, value, opDef.key)
+	elseif fieldDef.key == "z" then
+		local value = ParseNumber(rule.value)
+		return NumberFieldMatches(entry.hasPosition and entry.z or nil, value, opDef.key)
 	elseif fieldDef.key == "vtable" then
 		local value = ParseNumber(rule.value)
 		if not value then
@@ -728,12 +788,24 @@ local function ReactionText(entry)
 	return tostring(entry.reactionToPlayer or "")
 end
 
+local function FormatFloat(value, decimals)
+	value = tonumber(value)
+	if not value then
+		return ""
+	end
+	return string.format("%." .. tostring(decimals or 1) .. "f", value)
+end
+
 local function EntryColumnValues(entry)
 	return {
 		tostring(entry.index),
 		"0x" .. Hex32(entry.typeFlags),
 		tostring(entry.kind or ""),
 		tostring(entry.creatureTypeName or ""),
+		entry.hasDistanceToPlayer and FormatFloat(entry.distanceToPlayer, 1) or "",
+		entry.hasPosition and FormatFloat(entry.x, 2) or "",
+		entry.hasPosition and FormatFloat(entry.y, 2) or "",
+		entry.hasPosition and FormatFloat(entry.z, 2) or "",
 		"0x" .. Hex32(entry.vtable),
 		YesNo(entry.isCurrentTarget),
 		YesNo(entry.canTarget),
@@ -962,7 +1034,7 @@ function XShowcase:CreateCGObjectExplorer()
 	hint:SetPoint("TOPLEFT", frame.RefreshButton, "BOTTOMLEFT", 0, -6)
 	hint:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
 	hint:SetJustifyH("LEFT")
-	hint:SetText("Filters: rules inside a group are ANDed; groups are ORed. Click Field/Operator buttons to cycle. KIND checkboxes match selected bitfields.")
+	hint:SetText("Filters: rules inside a group are ANDed; groups are ORed. Click Field/Operator buttons to cycle. Distance uses display yards-ish units; Distance2 is the raw squared value.")
 
 	frame.FilterScroll = CreateFrame("ScrollFrame", "XShowcase_CGObjectFilterScroll", frame, "UIPanelScrollFrameTemplate")
 	frame.FilterScroll:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -6)
