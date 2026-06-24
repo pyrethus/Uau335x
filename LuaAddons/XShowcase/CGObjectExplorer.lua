@@ -7,6 +7,19 @@ local FILTER_ROW_HEIGHT = 28
 local EXPLORER_WIDTH = 1180
 local EXPLORER_HEIGHT = 700
 local TABLE_COLUMN_GAP = 4
+local DEFAULT_SOURCE_MODE = "manual"
+
+local SOURCE_MODES = {
+	{ key = "manual", label = "Manual Snapshot", interval = nil },
+	{ key = "live025", label = "Live: 0.25s", interval = 0.25 },
+	{ key = "live050", label = "Live: 0.5s", interval = 0.50 },
+	{ key = "live100", label = "Live: 1s", interval = 1.00 },
+}
+
+local SOURCE_MODE_BY_KEY = {}
+for i = 1, #SOURCE_MODES do
+	SOURCE_MODE_BY_KEY[SOURCE_MODES[i].key] = SOURCE_MODES[i]
+end
 
 local TABLE_COLUMNS = {
 	{ key = "index", label = "#", width = 34, copyWidth = 4, justify = "LEFT" },
@@ -48,17 +61,38 @@ end
 
 local TABLE_ROW_WIDTH = GetAllTableWidth()
 
-local function EnsureColumnConfig(addon)
+local function EnsureExplorerSettings(addon)
 	addon = addon or XShowcase
 	local db = addon and addon.db or XShowcaseDB
-	local root
 	if db then
 		db.cgObjectExplorer = db.cgObjectExplorer or {}
-		root = db.cgObjectExplorer
-	else
-		addon.cgObjectExplorerSettings = addon.cgObjectExplorerSettings or {}
-		root = addon.cgObjectExplorerSettings
+		return db.cgObjectExplorer
 	end
+	addon.cgObjectExplorerSettings = addon.cgObjectExplorerSettings or {}
+	return addon.cgObjectExplorerSettings
+end
+
+local function GetSourceMode(addon)
+	local settings = EnsureExplorerSettings(addon)
+	local key = settings.sourceMode or DEFAULT_SOURCE_MODE
+	if not SOURCE_MODE_BY_KEY[key] then
+		key = DEFAULT_SOURCE_MODE
+		settings.sourceMode = key
+	end
+	return key, SOURCE_MODE_BY_KEY[key]
+end
+
+local function SetSourceMode(addon, key)
+	local settings = EnsureExplorerSettings(addon)
+	if not SOURCE_MODE_BY_KEY[key] then
+		key = DEFAULT_SOURCE_MODE
+	end
+	settings.sourceMode = key
+	return key, SOURCE_MODE_BY_KEY[key]
+end
+
+local function EnsureColumnConfig(addon)
+	local root = EnsureExplorerSettings(addon)
 	root.columns = root.columns or {}
 	local columns = root.columns
 	local anyVisible = false
@@ -1091,8 +1125,10 @@ function XShowcase:RenderCGObjectExplorer()
 
 	UpdateTableLayout(self)
 	local rendered = math.min(#result.entries, MAX_RENDERED_ROWS)
+	local _, sourceDef = GetSourceMode(self)
 	frame.Status:SetText(string.format(
-		"Snapshot: %d objects | matched: %d | shown: %d | cap hit: %s | unique types: %d | unique vtables: %d",
+		"Source: %s | Snapshot: %d objects | matched: %d | shown: %d | cap hit: %s | unique types: %d | unique vtables: %d",
+		sourceDef and sourceDef.label or "Manual Snapshot",
 		result.count or 0,
 		#result.entries,
 		rendered,
@@ -1159,6 +1195,67 @@ function XShowcase:BuildCGObjectExplorerText()
 	return table.concat(lines, "\n")
 end
 
+function XShowcase:UpdateCGObjectExplorerSourceControls()
+	local frame = self.CGObjectExplorer
+	if not frame then
+		return
+	end
+	local key, sourceDef = GetSourceMode(self)
+	if frame.SourceDropdown and UIDropDownMenu_SetText then
+		UIDropDownMenu_SetText(frame.SourceDropdown, sourceDef and sourceDef.label or "Manual Snapshot")
+	elseif frame.SourceButton then
+		frame.SourceButton:SetText(sourceDef and sourceDef.label or "Manual Snapshot")
+	end
+	if frame.RefreshButton then
+		if key == DEFAULT_SOURCE_MODE then
+			frame.RefreshButton:Enable()
+		else
+			frame.RefreshButton:Disable()
+		end
+	end
+end
+
+function XShowcase:SetCGObjectExplorerSourceMode(key)
+	local _, sourceDef = SetSourceMode(self, key)
+	local frame = self.CGObjectExplorer
+	if frame then
+		frame.LiveElapsed = 0
+	end
+	self:UpdateCGObjectExplorerSourceControls()
+	if sourceDef and sourceDef.interval then
+		self:RefreshCGObjectExplorerLive()
+	else
+		self:RenderCGObjectExplorer()
+	end
+end
+
+function XShowcase:CycleCGObjectExplorerSourceMode(direction)
+	direction = direction or 1
+	local key = GetSourceMode(self)
+	local index = 1
+	for i = 1, #SOURCE_MODES do
+		if SOURCE_MODES[i].key == key then
+			index = i
+			break
+		end
+	end
+	index = index + direction
+	if index > #SOURCE_MODES then
+		index = 1
+	elseif index < 1 then
+		index = #SOURCE_MODES
+	end
+	self:SetCGObjectExplorerSourceMode(SOURCE_MODES[index].key)
+end
+
+function XShowcase:RefreshCGObjectExplorerLive()
+	self:RefreshCGObjectSnapshot()
+	if self.cgObjectSnapshot then
+		self.cgObjectSnapshot.entriesLoaded = false
+	end
+	self:RenderCGObjectExplorer()
+end
+
 function XShowcase:RefreshCGObjectExplorer()
 	self:RefreshCGObjectSnapshot()
 	if self.cgObjectSnapshot then
@@ -1166,6 +1263,7 @@ function XShowcase:RefreshCGObjectExplorer()
 	end
 	self:RenderCGObjectFilterBuilder()
 	self:RenderCGObjectExplorer()
+	self:UpdateCGObjectExplorerSourceControls()
 end
 
 function XShowcase:RefreshCGObjectColumnPanel()
@@ -1203,6 +1301,52 @@ function XShowcase:ToggleCGObjectColumnPanel()
 		frame.ColumnPanel:Show()
 		frame.ColumnPanel:Raise()
 	end
+end
+
+local function InitializeSourceDropdown(dropdown)
+	UIDropDownMenu_Initialize(dropdown, function(self, level)
+		for i = 1, #SOURCE_MODES do
+			local mode = SOURCE_MODES[i]
+			local info = UIDropDownMenu_CreateInfo()
+			info.text = mode.label
+			info.value = mode.key
+			info.checked = GetSourceMode(XShowcase) == mode.key
+			info.func = function(button)
+				XShowcase:SetCGObjectExplorerSourceMode(button.value)
+			end
+			UIDropDownMenu_AddButton(info, level)
+		end
+	end)
+end
+
+local function CreateSourceControl(frame)
+	local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	label:SetText("Source")
+	label:SetPoint("LEFT", frame.ColumnsButton, "RIGHT", 14, 0)
+	frame.SourceLabel = label
+
+	if UIDropDownMenu_Initialize and UIDropDownMenu_SetWidth then
+		local dropdown = CreateFrame("Frame", "XShowcase_CGObjectExplorerSourceDropdown", frame, "UIDropDownMenuTemplate")
+		dropdown:SetPoint("LEFT", label, "RIGHT", -12, -2)
+		UIDropDownMenu_SetWidth(dropdown, 138)
+		if UIDropDownMenu_SetButtonWidth then
+			UIDropDownMenu_SetButtonWidth(dropdown, 158)
+		end
+		InitializeSourceDropdown(dropdown)
+		frame.SourceDropdown = dropdown
+		return dropdown
+	end
+
+	local button = CreateButton(
+		frame,
+		"Manual Snapshot",
+		150,
+		function() XShowcase:CycleCGObjectExplorerSourceMode(1) end,
+		function() XShowcase:CycleCGObjectExplorerSourceMode(-1) end
+	)
+	button:SetPoint("LEFT", label, "RIGHT", 8, 0)
+	frame.SourceButton = button
+	return button
 end
 
 local function CreateColumnPanel(frame)
@@ -1320,13 +1464,14 @@ function XShowcase:CreateCGObjectExplorer()
 
 	frame.ColumnsButton = CreateButton(frame, "Columns", 82, function() XShowcase:ToggleCGObjectColumnPanel() end)
 	frame.ColumnsButton:SetPoint("LEFT", frame.CopyButton, "RIGHT", 8, 0)
+	CreateSourceControl(frame)
 	frame.ColumnPanel = CreateColumnPanel(frame)
 
 	local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	hint:SetPoint("TOPLEFT", frame.RefreshButton, "BOTTOMLEFT", 0, -6)
 	hint:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
 	hint:SetJustifyH("LEFT")
-	hint:SetText("Filters: rules inside a group are ANDed; groups are ORed. Left/right-click Field/Operator buttons to cycle. Distance uses display yards-ish units; Distance2 is the raw squared value.")
+	hint:SetText("Filters: rules inside a group are ANDed; groups are ORed. Source controls manual refresh vs live auto-refresh. Left/right-click Field/Operator buttons to cycle.")
 
 	frame.FilterScroll = CreateFrame("ScrollFrame", "XShowcase_CGObjectFilterScroll", frame, "UIPanelScrollFrameTemplate")
 	frame.FilterScroll:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -6)
@@ -1415,7 +1560,20 @@ function XShowcase:CreateCGObjectExplorer()
 		end
 		UpdateTableLayout(XShowcase)
 	end)
+	frame:SetScript("OnUpdate", function(self, elapsed)
+		local _, sourceDef = GetSourceMode(XShowcase)
+		if not sourceDef or not sourceDef.interval then
+			self.LiveElapsed = 0
+			return
+		end
+		self.LiveElapsed = (self.LiveElapsed or 0) + (elapsed or 0)
+		if self.LiveElapsed >= sourceDef.interval then
+			self.LiveElapsed = 0
+			XShowcase:RefreshCGObjectExplorerLive()
+		end
+	end)
 
+	self:UpdateCGObjectExplorerSourceControls()
 	UpdateTableLayout(self)
 	frame:Hide()
 	return frame
@@ -1425,6 +1583,7 @@ function XShowcase:OpenCGObjectExplorer()
 	local frame = self:CreateCGObjectExplorer()
 	frame:Show()
 	frame:Raise()
+	self:UpdateCGObjectExplorerSourceControls()
 	self:RenderCGObjectFilterBuilder()
 	self:RefreshCGObjectExplorer()
 	return frame
