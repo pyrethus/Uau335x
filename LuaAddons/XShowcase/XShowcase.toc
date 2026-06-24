@@ -1,0 +1,18 @@
+## Interface: 30300
+## Title: XShowcase
+## Notes: Uau335x API showcases and in-client test runner.
+## Author: OpenAI
+## Version: 0.1.0
+## SavedVariables: XShowcaseDB
+## X-Category: Development Tools
+
+Core.lua
+Runtime.lua
+TestHarness.lua
+Tests/RuntimeTests.lua
+Tests/FeatureTests.lua
+Tests/UiStateTests.lua
+Showcases/RuntimeShowcase.lua
+Showcases/UiStateShowcase.lua
+CopyDialog.lua
+UI.lua
