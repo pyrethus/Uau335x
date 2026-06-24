@@ -1,5 +1,6 @@
 #include <windows.h>
 
+#include "Uau335xLua.h"
 #include "Uau335xRuntime.h"
 
 namespace
@@ -17,8 +18,9 @@ namespace
 
         OutputDebugLine("DLL_PROCESS_ATTACH observed.");
         Uau335x::InitializeRuntime(self);
+        Uau335x::InstallLuaBridge(self);
         Uau335x::WriteLoadMarker(self);
-        OutputDebugLine("runtime initialized; smoke-test marker written.");
+        OutputDebugLine("runtime initialized; Lua bridge attempted; smoke-test marker written.");
 
         return 0;
     }

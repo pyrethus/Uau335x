@@ -1,5 +1,6 @@
 add_library(Uau335x SHARED
     src/dllmain.cpp
+    src/Uau335xLua.cpp
     src/Uau335xRuntime.cpp
 )
 
