@@ -4,6 +4,32 @@ local XShowcase = ns.addon
 local MAX_RENDERED_ROWS = 160
 local ROW_HEIGHT = 18
 local FILTER_ROW_HEIGHT = 28
+local TABLE_COLUMN_GAP = 4
+
+local TABLE_COLUMNS = {
+	{ label = "#", width = 34, justify = "LEFT" },
+	{ label = "TYPE", width = 82, justify = "LEFT" },
+	{ label = "KIND", width = 158, justify = "LEFT" },
+	{ label = "VTABLE", width = 86, justify = "LEFT" },
+	{ label = "SEL", width = 34, justify = "CENTER" },
+	{ label = "TGT", width = 34, justify = "CENTER" },
+	{ label = "REACT", width = 48, justify = "CENTER" },
+	{ label = "REL", width = 70, justify = "LEFT" },
+	{ label = "ENEMY", width = 52, justify = "CENTER" },
+	{ label = "FRIEND", width = 58, justify = "CENTER" },
+	{ label = "ATTACK", width = 58, justify = "CENTER" },
+	{ label = "ASSIST", width = 58, justify = "CENTER" },
+	{ label = "GUID", width = 150, justify = "LEFT" },
+	{ label = "NAME", width = 300, justify = "LEFT" },
+}
+
+local TABLE_ROW_WIDTH = 0
+for i = 1, #TABLE_COLUMNS do
+	TABLE_ROW_WIDTH = TABLE_ROW_WIDTH + TABLE_COLUMNS[i].width
+	if i > 1 then
+		TABLE_ROW_WIDTH = TABLE_ROW_WIDTH + TABLE_COLUMN_GAP
+	end
+end
 
 local KIND_BITS = {
 	{ key = "object", bit = 0x00000001, label = "OBJECT", short = "OBJ" },
@@ -658,6 +684,26 @@ local function ReactionText(entry)
 	return tostring(entry.reactionToPlayer or "")
 end
 
+local function CreateTableColumns(parent, fontObject, rowHeight)
+	parent.Columns = {}
+	local previous = nil
+	for j = 1, #TABLE_COLUMNS do
+		local column = TABLE_COLUMNS[j]
+		local fs = parent:CreateFontString(nil, "OVERLAY", fontObject)
+		fs:SetWidth(column.width)
+		fs:SetHeight(rowHeight or ROW_HEIGHT)
+		fs:SetJustifyH(column.justify or "LEFT")
+		fs:SetText(column.label or "")
+		if previous then
+			fs:SetPoint("LEFT", previous, "RIGHT", TABLE_COLUMN_GAP, 0)
+		else
+			fs:SetPoint("LEFT", parent, "LEFT", 0, 0)
+		end
+		parent.Columns[j] = fs
+		previous = fs
+	end
+end
+
 function XShowcase:RenderCGObjectExplorer()
 	local frame = self.CGObjectExplorer
 	if not frame then
@@ -729,7 +775,7 @@ function XShowcase:CreateCGObjectExplorer()
 
 	local frame = CreateFrame("Frame", "XShowcase_CGObjectExplorer", UIParent)
 	self.CGObjectExplorer = frame
-	frame:SetWidth(1280)
+	frame:SetWidth(TABLE_ROW_WIDTH + 80)
 	frame:SetHeight(700)
 	frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 	frame:SetFrameStrata("DIALOG")
@@ -809,45 +855,34 @@ function XShowcase:CreateCGObjectExplorer()
 	frame.ClusterText:SetJustifyH("LEFT")
 	frame.ClusterText:SetText("")
 
-	frame.Header = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	frame.Header = CreateFrame("Frame", nil, frame)
 	frame.Header:SetPoint("TOPLEFT", frame.ClusterText, "BOTTOMLEFT", 0, -12)
-	frame.Header:SetText("#    TYPE      KIND                 VTABLE    SEL  TGT  REACT REL      ENEMY FRIEND ATTACK ASSIST GUID              NAME")
-	frame.Header:SetJustifyH("LEFT")
+	frame.Header:SetWidth(TABLE_ROW_WIDTH)
+	frame.Header:SetHeight(ROW_HEIGHT)
+	CreateTableColumns(frame.Header, "GameFontNormalSmall", ROW_HEIGHT)
 
 	frame.Scroll = CreateFrame("ScrollFrame", "XShowcase_CGObjectExplorerScroll", frame, "UIPanelScrollFrameTemplate")
 	frame.Scroll:SetPoint("TOPLEFT", frame.Header, "BOTTOMLEFT", 0, -6)
 	frame.Scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -34, 18)
 
 	frame.ScrollChild = CreateFrame("Frame", nil, frame.Scroll)
-	frame.ScrollChild:SetWidth(1200)
+	frame.ScrollChild:SetWidth(TABLE_ROW_WIDTH)
 	frame.ScrollChild:SetHeight(400)
 	frame.Scroll:SetScrollChild(frame.ScrollChild)
 
 	frame.Rows = {}
-	local widths = { 34, 78, 170, 78, 40, 40, 44, 70, 48, 54, 54, 54, 145, 300 }
 	for i = 1, MAX_RENDERED_ROWS do
 		local row = CreateFrame("Frame", nil, frame.ScrollChild)
 		row:SetHeight(ROW_HEIGHT)
-		row:SetWidth(1200)
+		row:SetWidth(TABLE_ROW_WIDTH)
 		if i == 1 then
 			row:SetPoint("TOPLEFT", frame.ScrollChild, "TOPLEFT", 0, 0)
 		else
 			row:SetPoint("TOPLEFT", frame.Rows[i - 1], "BOTTOMLEFT", 0, 0)
 		end
-		row.Columns = {}
-		local previous = nil
-		for j = 1, #widths do
-			local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-			fs:SetWidth(widths[j])
-			fs:SetHeight(ROW_HEIGHT)
-			fs:SetJustifyH("LEFT")
-			if previous then
-				fs:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-			else
-				fs:SetPoint("LEFT", row, "LEFT", 0, 0)
-			end
-			row.Columns[j] = fs
-			previous = fs
+		CreateTableColumns(row, "GameFontHighlightSmall", ROW_HEIGHT)
+		for j = 1, #TABLE_COLUMNS do
+			row.Columns[j]:SetText("")
 		end
 		row:Hide()
 		frame.Rows[i] = row
@@ -855,10 +890,13 @@ function XShowcase:CreateCGObjectExplorer()
 
 	frame:SetScript("OnSizeChanged", function(self, width)
 		if self.ScrollChild then
-			self.ScrollChild:SetWidth(width - 80)
+			self.ScrollChild:SetWidth(math.max(TABLE_ROW_WIDTH, width - 80))
+		end
+		if self.Header then
+			self.Header:SetWidth(math.max(TABLE_ROW_WIDTH, width - 80))
 		end
 		if self.FilterScrollChild then
-			self.FilterScrollChild:SetWidth(width - 80)
+			self.FilterScrollChild:SetWidth(math.max(960, width - 80))
 		end
 	end)
 
