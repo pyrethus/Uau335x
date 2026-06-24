@@ -236,12 +236,23 @@ for i = 1, #FIELD_DEFS do
 	FIELD_INDEX_BY_KEY[FIELD_DEFS[i].key] = i
 end
 
-local function CreateButton(parent, text, width, onClick)
+local function CreateButton(parent, text, width, onClick, onRightClick)
 	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	button:SetWidth(width or 100)
 	button:SetHeight(22)
 	button:SetText(text)
-	button:SetScript("OnClick", onClick)
+	if onRightClick then
+		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		button:SetScript("OnClick", function(self, mouseButton)
+			if mouseButton == "RightButton" then
+				onRightClick(self)
+			elseif onClick then
+				onClick(self)
+			end
+		end)
+	else
+		button:SetScript("OnClick", onClick)
+	end
 	return button
 end
 
@@ -682,12 +693,15 @@ function XShowcase:ResetCGObjectFilters()
 	self:RenderCGObjectExplorer()
 end
 
-function XShowcase:CycleCGObjectFilterField(groupIndex, ruleIndex)
+function XShowcase:CycleCGObjectFilterField(groupIndex, ruleIndex, direction)
 	local rule = self.cgObjectFilterGroups[groupIndex].rules[ruleIndex]
 	local index = FIELD_INDEX_BY_KEY[rule.field] or 1
-	index = index + 1
+	direction = direction or 1
+	index = index + direction
 	if index > #FIELD_DEFS then
 		index = 1
+	elseif index < 1 then
+		index = #FIELD_DEFS
 	end
 	rule.field = FIELD_DEFS[index].key
 	rule.op = FIELD_DEFS[index].ops[1].key
@@ -696,13 +710,16 @@ function XShowcase:CycleCGObjectFilterField(groupIndex, ruleIndex)
 	self:RenderCGObjectFilterBuilder()
 end
 
-function XShowcase:CycleCGObjectFilterOperator(groupIndex, ruleIndex)
+function XShowcase:CycleCGObjectFilterOperator(groupIndex, ruleIndex, direction)
 	local rule = self.cgObjectFilterGroups[groupIndex].rules[ruleIndex]
 	local fieldDef = GetFieldDef(rule.field)
 	local _, opIndex = GetOpDef(fieldDef, rule.op)
-	opIndex = opIndex + 1
+	direction = direction or 1
+	opIndex = opIndex + direction
 	if opIndex > #fieldDef.ops then
 		opIndex = 1
+	elseif opIndex < 1 then
+		opIndex = #fieldDef.ops
 	end
 	rule.op = fieldDef.ops[opIndex].key
 	self:RenderCGObjectFilterBuilder()
@@ -782,10 +799,22 @@ function XShowcase:RenderCGObjectFilterBuilder()
 			andText:SetPoint("TOPLEFT", frame.FilterScrollChild, "TOPLEFT", 18, y - 5)
 			andText:SetText(ruleIndex == 1 and "WHERE" or "AND")
 
-			local fieldButton = Track(frame, CreateButton(frame.FilterScrollChild, fieldDef.label, 112, function() XShowcase:CycleCGObjectFilterField(groupIndex, ruleIndex) end))
+			local fieldButton = Track(frame, CreateButton(
+				frame.FilterScrollChild,
+				fieldDef.label,
+				112,
+				function() XShowcase:CycleCGObjectFilterField(groupIndex, ruleIndex, 1) end,
+				function() XShowcase:CycleCGObjectFilterField(groupIndex, ruleIndex, -1) end
+			))
 			fieldButton:SetPoint("TOPLEFT", frame.FilterScrollChild, "TOPLEFT", 72, y)
 
-			local opButton = Track(frame, CreateButton(frame.FilterScrollChild, opDef.label, 118, function() XShowcase:CycleCGObjectFilterOperator(groupIndex, ruleIndex) end))
+			local opButton = Track(frame, CreateButton(
+				frame.FilterScrollChild,
+				opDef.label,
+				118,
+				function() XShowcase:CycleCGObjectFilterOperator(groupIndex, ruleIndex, 1) end,
+				function() XShowcase:CycleCGObjectFilterOperator(groupIndex, ruleIndex, -1) end
+			))
 			opButton:SetPoint("LEFT", fieldButton, "RIGHT", 6, 0)
 
 			if fieldDef.valueKind == "kind" then
@@ -1297,7 +1326,7 @@ function XShowcase:CreateCGObjectExplorer()
 	hint:SetPoint("TOPLEFT", frame.RefreshButton, "BOTTOMLEFT", 0, -6)
 	hint:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
 	hint:SetJustifyH("LEFT")
-	hint:SetText("Filters: rules inside a group are ANDed; groups are ORed. Click Field/Operator buttons to cycle. Distance uses display yards-ish units; Distance2 is the raw squared value.")
+	hint:SetText("Filters: rules inside a group are ANDed; groups are ORed. Left/right-click Field/Operator buttons to cycle. Distance uses display yards-ish units; Distance2 is the raw squared value.")
 
 	frame.FilterScroll = CreateFrame("ScrollFrame", "XShowcase_CGObjectFilterScroll", frame, "UIPanelScrollFrameTemplate")
 	frame.FilterScroll:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -6)
