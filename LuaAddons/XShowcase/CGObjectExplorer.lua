@@ -131,6 +131,26 @@ local function CreateButton(parent, text, width, onClick)
 	return button
 end
 
+local function CreateFilterEditBox(parent, width)
+	local edit = CreateFrame("EditBox", nil, parent)
+	edit:SetWidth(width or 160)
+	edit:SetHeight(20)
+	edit:SetAutoFocus(false)
+	edit:SetFontObject(GameFontHighlightSmall)
+	edit:SetTextInsets(6, 6, 0, 0)
+	edit:SetBackdrop({
+		bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+		tile = true,
+		tileSize = 8,
+		edgeSize = 8,
+		insets = { left = 2, right = 2, top = 2, bottom = 2 },
+	})
+	edit:SetBackdropColor(0, 0, 0, 0.55)
+	edit:SetBackdropBorderColor(0.28, 0.28, 0.28, 0.85)
+	return edit
+end
+
 local function CreateLabel(parent, text, anchor, x, y)
 	local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	label:SetText(text or "")
@@ -662,10 +682,7 @@ function XShowcase:RenderCGObjectFilterBuilder()
 				noValue:SetPoint("LEFT", opButton, "RIGHT", 10, 0)
 				noValue:SetText("no value")
 			else
-				local edit = Track(frame, CreateFrame("EditBox", nil, frame.FilterScrollChild, "InputBoxTemplate"))
-				edit:SetWidth(fieldDef.valueKind == "text" and 260 or 120)
-				edit:SetHeight(22)
-				edit:SetAutoFocus(false)
+				local edit = Track(frame, CreateFilterEditBox(frame.FilterScrollChild, fieldDef.valueKind == "text" and 260 or 120))
 				edit:SetPoint("LEFT", opButton, "RIGHT", 8, 0)
 				edit:SetText(rule.value or "")
 				edit:SetScript("OnTextChanged", function(self)
