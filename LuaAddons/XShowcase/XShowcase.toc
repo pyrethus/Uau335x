@@ -9,6 +9,7 @@
 Core.lua
 Runtime.lua
 CGObject.lua
+CGObjectExplorer.lua
 TestHarness.lua
 Tests\RuntimeTests.lua
 Tests\FeatureTests.lua
