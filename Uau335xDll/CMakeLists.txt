@@ -1,0 +1,32 @@
+add_library(Uau335x SHARED
+    src/dllmain.cpp
+)
+
+target_compile_features(Uau335x PRIVATE cxx_std_17)
+
+set_target_properties(Uau335x PROPERTIES
+    OUTPUT_NAME "Uau335x"
+)
+
+if (MSVC)
+    target_compile_options(Uau335x PRIVATE
+        /W4
+        /permissive-
+        /Zc:preprocessor
+        /Zc:__cplusplus
+        /EHsc
+    )
+endif()
+
+target_compile_definitions(Uau335x PRIVATE
+    UAU335X_DLL_BUILD=1
+)
+
+if (UAU335X_WOW_DIR)
+    add_custom_command(TARGET Uau335x POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:Uau335x>"
+            "${UAU335X_WOW_DIR}/Uau335x.dll"
+        COMMENT "Copying Uau335x.dll to WoW folder"
+    )
+endif()
