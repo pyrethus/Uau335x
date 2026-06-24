@@ -46,7 +46,6 @@ namespace
     const auto LuaInsert = reinterpret_cast<LuaStackIndexFn>(0x0084DCC0u);
     const auto LuaSetTable = reinterpret_cast<LuaStackIndexFn>(0x0084E970u);
 
-    LONG g_luaFunctionsRegistered = 0;
     LONG g_luaBridgeInstalled = 0;
 
     constexpr size_t kCgObjectSnapshotMax = 512;
@@ -411,9 +410,6 @@ namespace
 
     void RegisterUau335xLuaFunctions() noexcept
     {
-        if (InterlockedCompareExchange(&g_luaFunctionsRegistered, 1, 0) != 0)
-            return;
-
         const int luaState = GetLuaState();
         if (luaState != 0)
             LuaSetGlobalBoolean(luaState, "isUau335x", true);
