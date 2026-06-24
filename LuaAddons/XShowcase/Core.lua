@@ -70,8 +70,11 @@ function XShowcase:HandleCommand(input)
 	elseif command == "uistate" or command == "ui-state" then
 		self:Open()
 		self:StartShowcase("ui-state.manual")
+	elseif command == "cgobject" or command == "cg-object" then
+		self:Open()
+		self:StartShowcase("cgobject.snapshot")
 	elseif command == "help" then
-		self:Print("/xshowcase, /xshowcase run, /xshowcase suite <id>, /xshowcase test <id>, /xshowcase copy")
+		self:Print("/xshowcase, /xshowcase run, /xshowcase runtime, /xshowcase cgobject, /xshowcase copy")
 	else
 		self:Toggle()
 	end

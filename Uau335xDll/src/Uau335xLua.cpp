@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace
 {
@@ -47,6 +48,28 @@ namespace
 
     LONG g_luaFunctionsRegistered = 0;
     LONG g_luaBridgeInstalled = 0;
+
+    constexpr size_t kCgObjectSnapshotMax = 512;
+    constexpr size_t kCgObjectSnapshotNameSize = 128;
+
+    struct CgObjectSnapshotRow
+    {
+        Uau335x_Guid guid = {};
+        uint32_t typeFlags = 0;
+        uintptr_t vtable = 0;
+        bool isCurrentTarget = false;
+        char name[kCgObjectSnapshotNameSize] = {};
+    };
+
+    struct CgObjectSnapshotBuildContext
+    {
+        Uau335x_Guid currentTarget = {};
+        bool hasCurrentTarget = false;
+        bool truncated = false;
+    };
+
+    std::vector<CgObjectSnapshotRow> g_cgObjectSnapshot;
+    bool g_cgObjectSnapshotTruncated = false;
 
     struct TextSectionRange
     {
@@ -181,12 +204,56 @@ namespace
         LuaSetGlobalFromTopValue(luaState, name);
     }
 
+    void PushUInt32(int luaState, uint32_t value) noexcept
+    {
+        LuaPushNumber(luaState, static_cast<double>(value));
+    }
+
+    void PushPointer32(int luaState, uintptr_t value) noexcept
+    {
+        LuaPushNumber(luaState, static_cast<double>(static_cast<uint32_t>(value)));
+    }
+
     int PushTruthy(int luaState, bool value) noexcept
     {
         if (value)
             LuaPushNumber(luaState, 1.0);
         else
             LuaPushNil(luaState);
+        return 1;
+    }
+
+    bool SameGuid(const Uau335x_Guid& a, const Uau335x_Guid& b) noexcept
+    {
+        return a.low == b.low && a.high == b.high;
+    }
+
+    int __cdecl BuildCgObjectSnapshotCallback(Uau335x_Guid guid, void* userData)
+    {
+        auto* context = static_cast<CgObjectSnapshotBuildContext*>(userData);
+        if (context == nullptr)
+            return 0;
+
+        if (g_cgObjectSnapshot.size() >= kCgObjectSnapshotMax)
+        {
+            context->truncated = true;
+            return 0;
+        }
+
+        Uau335x_CGObject* object = Uau335x_ObjectClient__FindObjectByGuidAndTypeMask(guid, 0xFFFFFFFFu);
+        if (object == nullptr)
+            return 1;
+
+        CgObjectSnapshotRow row = {};
+        row.guid = guid;
+        row.typeFlags = Uau335x_CGObject__GetTypeFlags(object);
+        row.vtable = Uau335x_CGObject__GetVTable(object);
+        row.isCurrentTarget = context->hasCurrentTarget && SameGuid(guid, context->currentTarget);
+
+        if (!Uau335x_CGObject__CopyName(object, row.name, static_cast<uint32_t>(sizeof(row.name))))
+            row.name[0] = '\0';
+
+        g_cgObjectSnapshot.push_back(row);
         return 1;
     }
 
@@ -201,6 +268,8 @@ namespace
             return UAU335X_FEATURE_UI_STATE;
         if (lstrcmpiA(text, "dead-chat") == 0 || lstrcmpiA(text, "dead_chat") == 0)
             return UAU335X_FEATURE_DEAD_CHAT;
+        if (lstrcmpiA(text, "cgobject") == 0 || lstrcmpiA(text, "cg-object") == 0 || lstrcmpiA(text, "cg_object") == 0)
+            return UAU335X_FEATURE_CGOBJECT;
 
         return UAU335X_FEATURE_NONE;
     }
@@ -280,6 +349,66 @@ namespace
         return PushTruthy(luaState, mask != 0 && Uau335x_HasFeature(mask) != 0);
     }
 
+    int __cdecl Lua_Uau335x_CGGameUI__GetCurrentTargetGuid(int luaState)
+    {
+        Uau335x_Guid guid = {};
+        if (!Uau335x_CGGameUI__GetCurrentTargetGuid(&guid))
+        {
+            LuaPushNil(luaState);
+            LuaPushNil(luaState);
+            return 2;
+        }
+
+        PushUInt32(luaState, guid.low);
+        PushUInt32(luaState, guid.high);
+        return 2;
+    }
+
+    int __cdecl Lua_Uau335x_ObjectClient__RefreshCGObjectSnapshot(int luaState)
+    {
+        g_cgObjectSnapshot.clear();
+        g_cgObjectSnapshot.reserve(kCgObjectSnapshotMax);
+
+        CgObjectSnapshotBuildContext context = {};
+        context.hasCurrentTarget = Uau335x_CGGameUI__GetCurrentTargetGuid(&context.currentTarget) != 0;
+
+        Uau335x_ObjectClient__EnumObjects(BuildCgObjectSnapshotCallback, &context);
+        g_cgObjectSnapshotTruncated = context.truncated;
+
+        LuaPushInteger(luaState, static_cast<int>(g_cgObjectSnapshot.size()));
+        return 1;
+    }
+
+    int __cdecl Lua_Uau335x_ObjectClient__GetCGObjectSnapshotCount(int luaState)
+    {
+        LuaPushInteger(luaState, static_cast<int>(g_cgObjectSnapshot.size()));
+        return 1;
+    }
+
+    int __cdecl Lua_Uau335x_ObjectClient__WasCGObjectSnapshotTruncated(int luaState)
+    {
+        return PushTruthy(luaState, g_cgObjectSnapshotTruncated);
+    }
+
+    int __cdecl Lua_Uau335x_ObjectClient__GetCGObjectSnapshotEntry(int luaState)
+    {
+        const int index = static_cast<int>(LuaGetNumberArg(luaState, 1));
+        if (index <= 0 || static_cast<size_t>(index) > g_cgObjectSnapshot.size())
+        {
+            LuaPushNil(luaState);
+            return 1;
+        }
+
+        const CgObjectSnapshotRow& row = g_cgObjectSnapshot[static_cast<size_t>(index - 1)];
+        LuaPushString(luaState, row.name[0] != '\0' ? row.name : "");
+        PushUInt32(luaState, row.guid.low);
+        PushUInt32(luaState, row.guid.high);
+        PushUInt32(luaState, row.typeFlags);
+        PushPointer32(luaState, row.vtable);
+        PushTruthy(luaState, row.isCurrentTarget);
+        return 6;
+    }
+
     void RegisterUau335xLuaFunctions() noexcept
     {
         if (InterlockedCompareExchange(&g_luaFunctionsRegistered, 1, 0) != 0)
@@ -298,6 +427,11 @@ namespace
         FrameScriptRegisterFunction("GetUau335xFeatureMaskString", reinterpret_cast<void*>(&Lua_GetUau335xFeatureMaskString));
         FrameScriptRegisterFunction("GetUau335xFeatures", reinterpret_cast<void*>(&Lua_GetUau335xFeatures));
         FrameScriptRegisterFunction("HasUau335xFeature", reinterpret_cast<void*>(&Lua_HasUau335xFeature));
+        FrameScriptRegisterFunction("Uau335x_CGGameUI__GetCurrentTargetGuid", reinterpret_cast<void*>(&Lua_Uau335x_CGGameUI__GetCurrentTargetGuid));
+        FrameScriptRegisterFunction("Uau335x_ObjectClient__RefreshCGObjectSnapshot", reinterpret_cast<void*>(&Lua_Uau335x_ObjectClient__RefreshCGObjectSnapshot));
+        FrameScriptRegisterFunction("Uau335x_ObjectClient__GetCGObjectSnapshotCount", reinterpret_cast<void*>(&Lua_Uau335x_ObjectClient__GetCGObjectSnapshotCount));
+        FrameScriptRegisterFunction("Uau335x_ObjectClient__WasCGObjectSnapshotTruncated", reinterpret_cast<void*>(&Lua_Uau335x_ObjectClient__WasCGObjectSnapshotTruncated));
+        FrameScriptRegisterFunction("Uau335x_ObjectClient__GetCGObjectSnapshotEntry", reinterpret_cast<void*>(&Lua_Uau335x_ObjectClient__GetCGObjectSnapshotEntry));
     }
 
     void __cdecl Uau335x_LoadScriptFunctionsHook()

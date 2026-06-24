@@ -5,6 +5,7 @@ local FEATURE_BITS = {
 	loader = 1,
 	["ui-state"] = 2,
 	["dead-chat"] = 4,
+	cgobject = 8,
 }
 
 local function SafeCall(fn, ...)
@@ -160,5 +161,6 @@ function XShowcase:RuntimeSummaryLines()
 	lines[#lines + 1] = "Feature loader: " .. tostring(runtime.features.loader == true)
 	lines[#lines + 1] = "Feature ui-state: " .. tostring(runtime.features["ui-state"] == true)
 	lines[#lines + 1] = "Feature dead-chat: " .. tostring(runtime.features["dead-chat"] == true)
+	lines[#lines + 1] = "Feature cgobject: " .. tostring(runtime.features.cgobject == true)
 	return lines
 end

@@ -217,6 +217,8 @@ namespace
             AppendFeatureName(out, outSize, "ui-state");
         if ((mask & UAU335X_FEATURE_DEAD_CHAT) != 0)
             AppendFeatureName(out, outSize, "dead-chat");
+        if ((mask & UAU335X_FEATURE_CGOBJECT) != 0)
+            AppendFeatureName(out, outSize, "cgobject");
 
         if (out[0] == '\0')
             lstrcpynA(out, "none", static_cast<int>(outSize));
@@ -251,6 +253,9 @@ namespace
 
         if (AllSpansMatch(kUiStateSpans))
             mask |= UAU335X_FEATURE_UI_STATE;
+
+        if (g_state.clientType == UAU335X_CLIENT_WOW_335A_12340)
+            mask |= UAU335X_FEATURE_CGOBJECT;
 
         g_state.featureMask = mask;
         BuildFeatureMaskString(g_state.featureMask, g_state.featureMaskString, sizeof(g_state.featureMaskString));

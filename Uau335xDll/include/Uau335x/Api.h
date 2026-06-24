@@ -27,7 +27,8 @@ typedef enum Uau335xFeatureMask
     UAU335X_FEATURE_NONE      = 0,
     UAU335X_FEATURE_LOADER    = 1u << 0,
     UAU335X_FEATURE_UI_STATE  = 1u << 1,
-    UAU335X_FEATURE_DEAD_CHAT = 1u << 2
+    UAU335X_FEATURE_DEAD_CHAT = 1u << 2,
+    UAU335X_FEATURE_CGOBJECT  = 1u << 3
 } Uau335xFeatureMask;
 
 typedef struct Uau335x_Guid

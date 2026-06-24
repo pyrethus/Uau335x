@@ -8,11 +8,14 @@
 
 Core.lua
 Runtime.lua
+CGObject.lua
 TestHarness.lua
 Tests\RuntimeTests.lua
 Tests\FeatureTests.lua
 Tests\UiStateTests.lua
+Tests\CGObjectTests.lua
 Showcases\RuntimeShowcase.lua
 Showcases\UiStateShowcase.lua
+Showcases\CGObjectShowcase.lua
 CopyDialog.lua
 UI.lua
