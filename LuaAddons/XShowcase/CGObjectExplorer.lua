@@ -37,6 +37,7 @@ local FIELD_DEFS = {
 		{ key = "hasAny", label = "has any" },
 		{ key = "hasAll", label = "has all" },
 		{ key = "hasNone", label = "has none" },
+		{ key = "isExactly", label = "is exactly" },
 	} },
 	{ key = "vtable", label = "VTable", valueKind = "number", ops = {
 		{ key = "equals", label = "equals" },
@@ -322,6 +323,8 @@ local function RuleMatches(entry, rule)
 			return AllBits(entry.typeFlags, bits)
 		elseif opDef.key == "hasNone" then
 			return NoneBits(entry.typeFlags, bits)
+		elseif opDef.key == "isExactly" then
+			return entry.typeFlags == bits
 		end
 	elseif fieldDef.key == "vtable" then
 		local value = ParseNumber(rule.value)
