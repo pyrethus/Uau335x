@@ -14,6 +14,10 @@ The server remains authoritative. It decides what actions are valid, what state 
 
 We do not support or appreciate client-side modifications that give players advantages unavailable to others on the same service. The purpose of this project is to make the work transparent and available to communities that choose to allow it, not to help individual players bypass the rules of a server they agreed to play on.
 
+A transparency note: AI tooling is being used while building this project, including assistance with code, review, refactoring, and documentation. That does not make the repository an unreviewed AI dump; changes are inspected, tested, shaped, and accepted deliberately by the maintainer.
+
+A maturity note: this project is still in its infancy. Expect rough edges, game-breaking bugs, incomplete features, and information that may be unreliable or wrong. At this stage, run Uau335x to understand the direction and potential of the work, not as a daily-driver client.
+
 ## Design principles
 
 Uau335x tries to be boring engineering in the best possible sense.
@@ -202,9 +206,7 @@ If you distribute modified builds, please keep the same transparency standard: d
 
 ## License
 
-Uau335x is intended to be distributed under the **GNU General Public License v3.0 or later**.
-
-For public release, include the GPL-3.0-or-later license text in a root `LICENSE` file.
+Uau335x is distributed under the **GNU General Public License v3.0 or later**.
 
 ## Disclaimer
 
