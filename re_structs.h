@@ -5,6 +5,7 @@
 typedef unsigned char uint8;
 typedef unsigned short uint16;
 typedef unsigned int uint32;
+typedef unsigned long long uint64;
 typedef unsigned int uintptr32;
 
 typedef char int8;
@@ -31,16 +32,6 @@ enum ECreatureTypeId_candidate {
     CREATURE_TYPE_ID_NON_COMBAT_PET_candidate = 12,
     CREATURE_TYPE_ID_GAS_CLOUD_candidate      = 13
 };
-
-/*
- * Function pointer types
- */
-
-typedef int (__cdecl *ObjectEnumCallbackFn_candidate)(
-    uint32 guidLow,
-    uint32 guidHigh,
-    void *userData
-);
 
 /*
  * Basic math / hit result structures
@@ -95,6 +86,9 @@ struct CClickTargetContext_candidate {
 /*
  * World-frame / picking structures
  */
+
+typedef struct CGWorldFramePickNode_candidate CGWorldFramePickNode_candidate;
+typedef struct PickableModel_candidate PickableModel_candidate;
 
 struct CGWorldFrame_candidate {
     uint8 _pad000[0x29C];

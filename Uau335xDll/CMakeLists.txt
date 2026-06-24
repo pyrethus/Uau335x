@@ -1,6 +1,7 @@
 add_library(Uau335x SHARED
     src/dllmain.cpp
     src/Uau335xLua.cpp
+    src/Uau335xObjects.cpp
     src/Uau335xRuntime.cpp
 )
 
@@ -11,6 +12,7 @@ target_include_directories(Uau335x
         ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/..
 )
 
 set_target_properties(Uau335x PROPERTIES

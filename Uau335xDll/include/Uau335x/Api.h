@@ -30,6 +30,20 @@ typedef enum Uau335xFeatureMask
     UAU335X_FEATURE_DEAD_CHAT = 1u << 2
 } Uau335xFeatureMask;
 
+typedef struct Uau335x_Guid
+{
+    uint32_t low;
+    uint32_t high;
+} Uau335x_Guid;
+
+typedef struct Uau335x_CGObject Uau335x_CGObject;
+typedef struct Uau335x_CGObjectData Uau335x_CGObjectData;
+
+typedef int (__cdecl *Uau335x_ObjectClient__EnumObjectsCallback)(
+    Uau335x_Guid guid,
+    void* userData
+);
+
 UAU335X_API int __cdecl Uau335x_IsLoaded(void);
 UAU335X_API uint32_t __cdecl Uau335x_GetVersionPacked(void);
 UAU335X_API const char* __cdecl Uau335x_GetVersionString(void);
@@ -39,6 +53,33 @@ UAU335X_API uint32_t __cdecl Uau335x_GetFeatureMask(void);
 UAU335X_API int __cdecl Uau335x_HasFeature(uint32_t featureMask);
 UAU335X_API const char* __cdecl Uau335x_GetFeatureMaskString(void);
 UAU335X_API const char* __cdecl Uau335x_GetHostExecutablePath(void);
+
+UAU335X_API int __cdecl Uau335x_ObjectClient__EnumObjects(
+    Uau335x_ObjectClient__EnumObjectsCallback callback,
+    void* userData
+);
+UAU335X_API Uau335x_CGObject* __cdecl Uau335x_ObjectClient__FindObjectByGuidAndTypeMask(
+    Uau335x_Guid guid,
+    uint32_t requiredTypeMask
+);
+UAU335X_API int __cdecl Uau335x_CGObject__GetGuid(
+    const Uau335x_CGObject* object,
+    Uau335x_Guid* outGuid
+);
+UAU335X_API uint32_t __cdecl Uau335x_CGObject__GetTypeFlags(
+    const Uau335x_CGObject* object
+);
+UAU335X_API int __cdecl Uau335x_CGObject__CopyName(
+    const Uau335x_CGObject* object,
+    char* outName,
+    uint32_t outNameSize
+);
+UAU335X_API uintptr_t __cdecl Uau335x_CGObject__GetVTable(
+    const Uau335x_CGObject* object
+);
+UAU335X_API int __cdecl Uau335x_CGGameUI__GetCurrentTargetGuid(
+    Uau335x_Guid* outGuid
+);
 
 #ifdef __cplusplus
 }
