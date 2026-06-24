@@ -7,20 +7,21 @@ local FILTER_ROW_HEIGHT = 28
 local TABLE_COLUMN_GAP = 4
 
 local TABLE_COLUMNS = {
-	{ label = "#", width = 34, justify = "LEFT" },
-	{ label = "TYPE", width = 82, justify = "LEFT" },
-	{ label = "KIND", width = 158, justify = "LEFT" },
-	{ label = "VTABLE", width = 86, justify = "LEFT" },
-	{ label = "SEL", width = 34, justify = "CENTER" },
-	{ label = "TGT", width = 34, justify = "CENTER" },
-	{ label = "REACT", width = 48, justify = "CENTER" },
-	{ label = "REL", width = 70, justify = "LEFT" },
-	{ label = "ENEMY", width = 52, justify = "CENTER" },
-	{ label = "FRIEND", width = 58, justify = "CENTER" },
-	{ label = "ATTACK", width = 58, justify = "CENTER" },
-	{ label = "ASSIST", width = 58, justify = "CENTER" },
-	{ label = "GUID", width = 150, justify = "LEFT" },
-	{ label = "NAME", width = 300, justify = "LEFT" },
+	{ label = "#", width = 34, copyWidth = 4, justify = "LEFT" },
+	{ label = "TYPE", width = 82, copyWidth = 10, justify = "LEFT" },
+	{ label = "KIND", width = 150, copyWidth = 18, justify = "LEFT" },
+	{ label = "CREATURE", width = 112, copyWidth = 16, justify = "LEFT" },
+	{ label = "VTABLE", width = 86, copyWidth = 10, justify = "LEFT" },
+	{ label = "SEL", width = 34, copyWidth = 3, justify = "CENTER" },
+	{ label = "TGT", width = 34, copyWidth = 3, justify = "CENTER" },
+	{ label = "REACT", width = 48, copyWidth = 5, justify = "CENTER" },
+	{ label = "REL", width = 70, copyWidth = 7, justify = "LEFT" },
+	{ label = "ENEMY", width = 52, copyWidth = 5, justify = "CENTER" },
+	{ label = "FRIEND", width = 58, copyWidth = 6, justify = "CENTER" },
+	{ label = "ATTACK", width = 58, copyWidth = 6, justify = "CENTER" },
+	{ label = "ASSIST", width = 58, copyWidth = 6, justify = "CENTER" },
+	{ label = "GUID", width = 150, copyWidth = 16, justify = "LEFT" },
+	{ label = "NAME", width = 300, copyWidth = 0, justify = "LEFT" },
 }
 
 local TABLE_ROW_WIDTH = 0
@@ -64,6 +65,19 @@ local FIELD_DEFS = {
 		{ key = "hasAll", label = "has all" },
 		{ key = "hasNone", label = "has none" },
 		{ key = "isExactly", label = "is exactly" },
+	} },
+	{ key = "creatureType", label = "CreatureType", valueKind = "text", ops = {
+		{ key = "contains", label = "contains" },
+		{ key = "notContains", label = "not contains" },
+		{ key = "equals", label = "equals" },
+	} },
+	{ key = "creatureTypeId", label = "CreatureTypeId", valueKind = "number", ops = {
+		{ key = "equals", label = "equals" },
+		{ key = "notEquals", label = "not equals" },
+		{ key = "lessThan", label = "less than" },
+		{ key = "atMost", label = "at most" },
+		{ key = "greaterThan", label = "greater than" },
+		{ key = "atLeast", label = "at least" },
 	} },
 	{ key = "vtable", label = "VTable", valueKind = "number", ops = {
 		{ key = "equals", label = "equals" },
@@ -409,6 +423,19 @@ local function RuleMatches(entry, rule)
 		elseif opDef.key == "isExactly" then
 			return entry.typeFlags == bits
 		end
+	elseif fieldDef.key == "creatureType" then
+		local haystack = Lower(entry.creatureTypeName)
+		local needle = Lower(rule.value)
+		if opDef.key == "contains" then
+			return string.find(haystack, needle, 1, true) ~= nil
+		elseif opDef.key == "notContains" then
+			return string.find(haystack, needle, 1, true) == nil
+		elseif opDef.key == "equals" then
+			return haystack == needle
+		end
+	elseif fieldDef.key == "creatureTypeId" then
+		local value = ParseNumber(rule.value)
+		return NumberFieldMatches(entry.hasCreatureTypeId and entry.creatureTypeId or nil, value, opDef.key)
 	elseif fieldDef.key == "vtable" then
 		local value = ParseNumber(rule.value)
 		if not value then
@@ -684,6 +711,63 @@ local function ReactionText(entry)
 	return tostring(entry.reactionToPlayer or "")
 end
 
+local function EntryColumnValues(entry)
+	return {
+		tostring(entry.index),
+		"0x" .. Hex32(entry.typeFlags),
+		tostring(entry.kind or ""),
+		tostring(entry.creatureTypeName or ""),
+		"0x" .. Hex32(entry.vtable),
+		YesNo(entry.isCurrentTarget),
+		YesNo(entry.canTarget),
+		ReactionText(entry),
+		tostring(entry.relationToPlayer or ""),
+		YesNo(entry.isEnemyToPlayer),
+		YesNo(entry.isFriendToPlayer),
+		YesNo(entry.playerCanAttack),
+		YesNo(entry.playerCanAssist),
+		entry.guid,
+		entry.name ~= "" and entry.name or "<unnamed>",
+	}
+end
+
+local function PadCopyCell(text, width, justify)
+	text = tostring(text or "")
+	if not width or width <= 0 then
+		return text
+	end
+	if string.len(text) > width then
+		text = string.sub(text, 1, width)
+	end
+	local pad = width - string.len(text)
+	if pad <= 0 then
+		return text
+	end
+	if justify == "CENTER" then
+		local left = math.floor(pad / 2)
+		local right = pad - left
+		return string.rep(" ", left) .. text .. string.rep(" ", right)
+	end
+	return text .. string.rep(" ", pad)
+end
+
+local function FormatCopyRow(values)
+	local parts = {}
+	for i = 1, #TABLE_COLUMNS do
+		local column = TABLE_COLUMNS[i]
+		parts[#parts + 1] = PadCopyCell(values[i] or "", column.copyWidth or 0, column.justify)
+	end
+	return table.concat(parts, " ")
+end
+
+local function FormatCopyHeader()
+	local values = {}
+	for i = 1, #TABLE_COLUMNS do
+		values[i] = TABLE_COLUMNS[i].label or ""
+	end
+	return FormatCopyRow(values)
+end
+
 local function CreateTableColumns(parent, fontObject, rowHeight)
 	parent.Columns = {}
 	local previous = nil
@@ -711,6 +795,7 @@ function XShowcase:RenderCGObjectExplorer()
 	end
 
 	local result = self:FilterCGObjectEntries()
+	frame.LastResult = result
 	if not result.available then
 		frame.Status:SetText("CGObject API unavailable: " .. tostring(result.error or "no detail"))
 		frame.ClusterText:SetText("")
@@ -736,20 +821,10 @@ function XShowcase:RenderCGObjectExplorer()
 		local row = frame.Rows[i]
 		local entry = result.entries[i]
 		if entry then
-			SetColumnText(row, 1, tostring(entry.index))
-			SetColumnText(row, 2, "0x" .. Hex32(entry.typeFlags))
-			SetColumnText(row, 3, tostring(entry.kind or ""))
-			SetColumnText(row, 4, "0x" .. Hex32(entry.vtable))
-			SetColumnText(row, 5, YesNo(entry.isCurrentTarget))
-			SetColumnText(row, 6, YesNo(entry.canTarget))
-			SetColumnText(row, 7, ReactionText(entry))
-			SetColumnText(row, 8, tostring(entry.relationToPlayer or ""))
-			SetColumnText(row, 9, YesNo(entry.isEnemyToPlayer))
-			SetColumnText(row, 10, YesNo(entry.isFriendToPlayer))
-			SetColumnText(row, 11, YesNo(entry.playerCanAttack))
-			SetColumnText(row, 12, YesNo(entry.playerCanAssist))
-			SetColumnText(row, 13, entry.guid)
-			SetColumnText(row, 14, entry.name ~= "" and entry.name or "<unnamed>")
+			local values = EntryColumnValues(entry)
+			for j = 1, #TABLE_COLUMNS do
+				SetColumnText(row, j, values[j])
+			end
 			row:Show()
 		else
 			row:Hide()
@@ -757,6 +832,45 @@ function XShowcase:RenderCGObjectExplorer()
 	end
 
 	frame.ScrollChild:SetHeight(math.max(rendered * ROW_HEIGHT + 24, 220))
+end
+
+function XShowcase:BuildCGObjectExplorerText()
+	local frame = self.CGObjectExplorer
+	local result = frame and frame.LastResult or self:FilterCGObjectEntries()
+	local lines = { "CGObject Explorer", "" }
+
+	if not result or not result.available then
+		lines[#lines + 1] = "CGObject API unavailable: " .. tostring(result and result.error or "no detail")
+		return table.concat(lines, "\n")
+	end
+
+	local rendered = math.min(#result.entries, MAX_RENDERED_ROWS)
+	lines[#lines + 1] = string.format(
+		"Snapshot: %d objects | matched: %d | shown: %d | cap hit: %s | unique types: %d | unique vtables: %d",
+		result.count or 0,
+		#result.entries,
+		rendered,
+		tostring(result.truncated == true),
+		result.uniqueTypes or 0,
+		result.uniqueVTables or 0
+	)
+	lines[#lines + 1] = "Top types: " .. tostring(result.topTypes or "none")
+	lines[#lines + 1] = "Top vtables: " .. tostring(result.topVTables or "none")
+	lines[#lines + 1] = ""
+	local header = FormatCopyHeader()
+	lines[#lines + 1] = header
+	lines[#lines + 1] = string.rep("-", string.len(header))
+
+	for i = 1, rendered do
+		lines[#lines + 1] = FormatCopyRow(EntryColumnValues(result.entries[i]))
+	end
+
+	if #result.entries > rendered then
+		lines[#lines + 1] = ""
+		lines[#lines + 1] = string.format("... %d matched rows not shown in the visible table.", #result.entries - rendered)
+	end
+
+	return table.concat(lines, "\n")
 end
 
 function XShowcase:RefreshCGObjectExplorer()
@@ -822,7 +936,7 @@ function XShowcase:CreateCGObjectExplorer()
 
 	frame.CopyButton = CreateButton(frame, "Copy Text View", 118, function()
 		if XShowcase.OpenCopyDialog then
-			XShowcase:OpenCopyDialog("CGObject text view", XShowcase:BuildCGObjectText(80))
+			XShowcase:OpenCopyDialog("CGObject Explorer table", XShowcase:BuildCGObjectExplorerText())
 		end
 	end)
 	frame.CopyButton:SetPoint("LEFT", frame.ResetButton, "RIGHT", 8, 0)

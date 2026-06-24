@@ -37,6 +37,23 @@ local OBJECT_TYPE_BITS = {
 	{ bit = 0x00000080, name = "CORPSE" },
 }
 
+local CREATURE_TYPE_NAMES = {
+	[0] = "NONE",
+	[1] = "BEAST",
+	[2] = "DRAGONKIN",
+	[3] = "DEMON",
+	[4] = "ELEMENTAL",
+	[5] = "GIANT",
+	[6] = "UNDEAD",
+	[7] = "HUMANOID",
+	[8] = "CRITTER",
+	[9] = "MECHANICAL",
+	[10] = "NOT_SPECIFIED",
+	[11] = "TOTEM",
+	[12] = "NON_COMBAT_PET",
+	[13] = "GAS_CLOUD",
+}
+
 local function MaskHas(mask, bit)
 	mask = tonumber(mask) or 0
 	bit = tonumber(bit) or 0
@@ -66,6 +83,14 @@ local function TypeFlagsToKind(mask)
 	return table.concat(names, "|")
 end
 
+local function CreatureTypeIdToName(id)
+	id = tonumber(id)
+	if not id then
+		return ""
+	end
+	return CREATURE_TYPE_NAMES[id] or ("UNKNOWN:" .. tostring(id))
+end
+
 local function RelationToText(hasReaction, reaction)
 	if not BoolResult(hasReaction) then
 		return ""
@@ -85,6 +110,10 @@ end
 
 function XShowcase:CGObjectTypeFlagsToKind(mask)
 	return TypeFlagsToKind(mask)
+end
+
+function XShowcase:CGUnitCreatureTypeIdToName(id)
+	return CreatureTypeIdToName(id)
 end
 
 function XShowcase:RefreshCGObjectSnapshot()
@@ -128,13 +157,16 @@ end
 function XShowcase:GetCGObjectSnapshotEntry(index)
 	local ok, name, low, high, typeFlags, vtable, isCurrentTarget,
 		canTarget, hasReactionToPlayer, reactionToPlayer,
-		isEnemyToPlayer, isFriendToPlayer, playerCanAttack, playerCanAssist =
+		isEnemyToPlayer, isFriendToPlayer, playerCanAttack, playerCanAssist,
+		hasCreatureTypeId, creatureTypeId =
 		SafeCall(_G.Uau335x_ObjectClient__GetCGObjectSnapshotEntry, index)
 	if not ok or name == nil then
 		return nil
 	end
 	local hasReaction = BoolResult(hasReactionToPlayer)
 	local reaction = tonumber(reactionToPlayer)
+	local hasCreatureType = BoolResult(hasCreatureTypeId)
+	local creatureType = tonumber(creatureTypeId)
 	return {
 		index = index,
 		name = tostring(name or ""),
@@ -153,6 +185,9 @@ function XShowcase:GetCGObjectSnapshotEntry(index)
 		isFriendToPlayer = BoolResult(isFriendToPlayer),
 		playerCanAttack = BoolResult(playerCanAttack),
 		playerCanAssist = BoolResult(playerCanAssist),
+		hasCreatureTypeId = hasCreatureType,
+		creatureTypeId = creatureType,
+		creatureTypeName = hasCreatureType and CreatureTypeIdToName(creatureType) or "",
 	}
 end
 
