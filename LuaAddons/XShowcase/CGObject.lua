@@ -66,6 +66,23 @@ local function TypeFlagsToKind(mask)
 	return table.concat(names, "|")
 end
 
+local function RelationToText(hasReaction, reaction)
+	if not BoolResult(hasReaction) then
+		return ""
+	end
+	reaction = tonumber(reaction)
+	if not reaction then
+		return "unknown"
+	end
+	if reaction <= 1 then
+		return "enemy"
+	end
+	if reaction >= 4 then
+		return "friend"
+	end
+	return "neutral"
+end
+
 function XShowcase:CGObjectTypeFlagsToKind(mask)
 	return TypeFlagsToKind(mask)
 end
@@ -109,10 +126,15 @@ function XShowcase:RefreshCGObjectSnapshot()
 end
 
 function XShowcase:GetCGObjectSnapshotEntry(index)
-	local ok, name, low, high, typeFlags, vtable, isCurrentTarget = SafeCall(_G.Uau335x_ObjectClient__GetCGObjectSnapshotEntry, index)
+	local ok, name, low, high, typeFlags, vtable, isCurrentTarget,
+		canTarget, hasReactionToPlayer, reactionToPlayer,
+		isEnemyToPlayer, isFriendToPlayer, playerCanAttack, playerCanAssist =
+		SafeCall(_G.Uau335x_ObjectClient__GetCGObjectSnapshotEntry, index)
 	if not ok or name == nil then
 		return nil
 	end
+	local hasReaction = BoolResult(hasReactionToPlayer)
+	local reaction = tonumber(reactionToPlayer)
 	return {
 		index = index,
 		name = tostring(name or ""),
@@ -123,6 +145,14 @@ function XShowcase:GetCGObjectSnapshotEntry(index)
 		kind = TypeFlagsToKind(typeFlags),
 		vtable = tonumber(vtable) or 0,
 		isCurrentTarget = BoolResult(isCurrentTarget),
+		canTarget = BoolResult(canTarget),
+		hasReactionToPlayer = hasReaction,
+		reactionToPlayer = reaction,
+		relationToPlayer = RelationToText(hasReaction, reaction),
+		isEnemyToPlayer = BoolResult(isEnemyToPlayer),
+		isFriendToPlayer = BoolResult(isFriendToPlayer),
+		playerCanAttack = BoolResult(playerCanAttack),
+		playerCanAssist = BoolResult(playerCanAssist),
 	}
 end
 
@@ -153,21 +183,29 @@ function XShowcase:BuildCGObjectText(maxRows)
 	lines[#lines + 1] = "  Uau335x_ObjectClient__GetCGObjectSnapshotEntry(index)"
 	lines[#lines + 1] = "  Uau335x_ObjectClient__WasCGObjectSnapshotTruncated()"
 	lines[#lines + 1] = "  Uau335x_CGGameUI__GetCurrentTargetGuid()"
+	lines[#lines + 1] = "  Uau335x_ObjectClient__GetActivePlayerGuid()"
 	lines[#lines + 1] = ""
-	lines[#lines + 1] = string.format("%-4s %-10s %-24s %-10s %-8s %-16s %s", "#", "TYPE", "KIND", "VTABLE", "TARGET", "GUID", "NAME")
-	lines[#lines + 1] = string.rep("-", 118)
+	lines[#lines + 1] = string.format("%-4s %-10s %-22s %-10s %-4s %-4s %-6s %-5s %-6s %-6s %-6s %-16s %s", "#", "TYPE", "KIND", "VTABLE", "SEL", "TGT", "REACT", "ENEMY", "FRIEND", "ATTACK", "ASSIST", "GUID", "NAME")
+	lines[#lines + 1] = string.rep("-", 154)
 
 	local shown = math.min(snapshot.count, maxRows)
 	for i = 1, shown do
 		local entry = self:GetCGObjectSnapshotEntry(i)
 		if entry then
+			local react = entry.hasReactionToPlayer and tostring(entry.reactionToPlayer) or ""
 			lines[#lines + 1] = string.format(
-				"%-4d 0x%s %-24s 0x%s %-8s %s %s",
+				"%-4d 0x%s %-22s 0x%s %-4s %-4s %-6s %-5s %-6s %-6s %-6s %s %s",
 				i,
 				Hex32(entry.typeFlags),
 				tostring(entry.kind or ""),
 				Hex32(entry.vtable),
 				entry.isCurrentTarget and "yes" or "no",
+				entry.canTarget and "yes" or "no",
+				react,
+				entry.isEnemyToPlayer and "yes" or "no",
+				entry.isFriendToPlayer and "yes" or "no",
+				entry.playerCanAttack and "yes" or "no",
+				entry.playerCanAssist and "yes" or "no",
 				entry.guid,
 				entry.name ~= "" and entry.name or "<unnamed>"
 			)

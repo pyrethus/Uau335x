@@ -47,6 +47,34 @@ local FIELD_DEFS = {
 		{ key = "isTrue", label = "is true" },
 		{ key = "isFalse", label = "is false" },
 	} },
+	{ key = "canTarget", label = "Targetable", valueKind = "none", ops = {
+		{ key = "isTrue", label = "is true" },
+		{ key = "isFalse", label = "is false" },
+	} },
+	{ key = "reaction", label = "Reaction", valueKind = "number", ops = {
+		{ key = "equals", label = "equals" },
+		{ key = "notEquals", label = "not equals" },
+		{ key = "lessThan", label = "less than" },
+		{ key = "atMost", label = "at most" },
+		{ key = "greaterThan", label = "greater than" },
+		{ key = "atLeast", label = "at least" },
+	} },
+	{ key = "enemy", label = "Enemy", valueKind = "none", ops = {
+		{ key = "isTrue", label = "is true" },
+		{ key = "isFalse", label = "is false" },
+	} },
+	{ key = "friend", label = "Friend", valueKind = "none", ops = {
+		{ key = "isTrue", label = "is true" },
+		{ key = "isFalse", label = "is false" },
+	} },
+	{ key = "attack", label = "CanAttack", valueKind = "none", ops = {
+		{ key = "isTrue", label = "is true" },
+		{ key = "isFalse", label = "is false" },
+	} },
+	{ key = "assist", label = "CanAssist", valueKind = "none", ops = {
+		{ key = "isTrue", label = "is true" },
+		{ key = "isFalse", label = "is false" },
+	} },
 }
 
 local FIELD_INDEX_BY_KEY = {}
@@ -272,6 +300,35 @@ local function RuleHasValue(rule, fieldDef)
 	return tostring(rule.value or "") ~= ""
 end
 
+local function BooleanFieldMatches(value, opKey)
+	if opKey == "isTrue" then
+		return value == true
+	elseif opKey == "isFalse" then
+		return value ~= true
+	end
+	return true
+end
+
+local function NumberFieldMatches(value, ruleValue, opKey)
+	if value == nil or ruleValue == nil then
+		return false
+	end
+	if opKey == "equals" then
+		return value == ruleValue
+	elseif opKey == "notEquals" then
+		return value ~= ruleValue
+	elseif opKey == "lessThan" then
+		return value < ruleValue
+	elseif opKey == "atMost" then
+		return value <= ruleValue
+	elseif opKey == "greaterThan" then
+		return value > ruleValue
+	elseif opKey == "atLeast" then
+		return value >= ruleValue
+	end
+	return true
+end
+
 local function RuleMatches(entry, rule)
 	local fieldDef, opDef = NormalizeRule(rule)
 	if not RuleHasValue(rule, fieldDef) then
@@ -337,11 +394,20 @@ local function RuleMatches(entry, rule)
 			return entry.vtable ~= value
 		end
 	elseif fieldDef.key == "target" then
-		if opDef.key == "isTrue" then
-			return entry.isCurrentTarget == true
-		elseif opDef.key == "isFalse" then
-			return entry.isCurrentTarget ~= true
-		end
+		return BooleanFieldMatches(entry.isCurrentTarget, opDef.key)
+	elseif fieldDef.key == "canTarget" then
+		return BooleanFieldMatches(entry.canTarget, opDef.key)
+	elseif fieldDef.key == "reaction" then
+		local value = ParseNumber(rule.value)
+		return NumberFieldMatches(entry.hasReactionToPlayer and entry.reactionToPlayer or nil, value, opDef.key)
+	elseif fieldDef.key == "enemy" then
+		return BooleanFieldMatches(entry.isEnemyToPlayer, opDef.key)
+	elseif fieldDef.key == "friend" then
+		return BooleanFieldMatches(entry.isFriendToPlayer, opDef.key)
+	elseif fieldDef.key == "attack" then
+		return BooleanFieldMatches(entry.playerCanAttack, opDef.key)
+	elseif fieldDef.key == "assist" then
+		return BooleanFieldMatches(entry.playerCanAssist, opDef.key)
 	end
 
 	return true
@@ -581,6 +647,17 @@ local function SetColumnText(row, index, text)
 	row.Columns[index]:SetText(text or "")
 end
 
+local function YesNo(value)
+	return value and "yes" or "no"
+end
+
+local function ReactionText(entry)
+	if not entry.hasReactionToPlayer then
+		return ""
+	end
+	return tostring(entry.reactionToPlayer or "")
+end
+
 function XShowcase:RenderCGObjectExplorer()
 	local frame = self.CGObjectExplorer
 	if not frame then
@@ -617,9 +694,16 @@ function XShowcase:RenderCGObjectExplorer()
 			SetColumnText(row, 2, "0x" .. Hex32(entry.typeFlags))
 			SetColumnText(row, 3, tostring(entry.kind or ""))
 			SetColumnText(row, 4, "0x" .. Hex32(entry.vtable))
-			SetColumnText(row, 5, entry.isCurrentTarget and "yes" or "no")
-			SetColumnText(row, 6, entry.guid)
-			SetColumnText(row, 7, entry.name ~= "" and entry.name or "<unnamed>")
+			SetColumnText(row, 5, YesNo(entry.isCurrentTarget))
+			SetColumnText(row, 6, YesNo(entry.canTarget))
+			SetColumnText(row, 7, ReactionText(entry))
+			SetColumnText(row, 8, tostring(entry.relationToPlayer or ""))
+			SetColumnText(row, 9, YesNo(entry.isEnemyToPlayer))
+			SetColumnText(row, 10, YesNo(entry.isFriendToPlayer))
+			SetColumnText(row, 11, YesNo(entry.playerCanAttack))
+			SetColumnText(row, 12, YesNo(entry.playerCanAssist))
+			SetColumnText(row, 13, entry.guid)
+			SetColumnText(row, 14, entry.name ~= "" and entry.name or "<unnamed>")
 			row:Show()
 		else
 			row:Hide()
@@ -645,7 +729,7 @@ function XShowcase:CreateCGObjectExplorer()
 
 	local frame = CreateFrame("Frame", "XShowcase_CGObjectExplorer", UIParent)
 	self.CGObjectExplorer = frame
-	frame:SetWidth(1040)
+	frame:SetWidth(1280)
 	frame:SetHeight(700)
 	frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 	frame:SetFrameStrata("DIALOG")
@@ -727,7 +811,7 @@ function XShowcase:CreateCGObjectExplorer()
 
 	frame.Header = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	frame.Header:SetPoint("TOPLEFT", frame.ClusterText, "BOTTOMLEFT", 0, -12)
-	frame.Header:SetText("#      TYPE        KIND                    VTABLE      TARGET    GUID              NAME")
+	frame.Header:SetText("#    TYPE      KIND                 VTABLE    SEL  TGT  REACT REL      ENEMY FRIEND ATTACK ASSIST GUID              NAME")
 	frame.Header:SetJustifyH("LEFT")
 
 	frame.Scroll = CreateFrame("ScrollFrame", "XShowcase_CGObjectExplorerScroll", frame, "UIPanelScrollFrameTemplate")
@@ -735,16 +819,16 @@ function XShowcase:CreateCGObjectExplorer()
 	frame.Scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -34, 18)
 
 	frame.ScrollChild = CreateFrame("Frame", nil, frame.Scroll)
-	frame.ScrollChild:SetWidth(960)
+	frame.ScrollChild:SetWidth(1200)
 	frame.ScrollChild:SetHeight(400)
 	frame.Scroll:SetScrollChild(frame.ScrollChild)
 
 	frame.Rows = {}
-	local widths = { 44, 90, 210, 90, 62, 150, 360 }
+	local widths = { 34, 78, 170, 78, 40, 40, 44, 70, 48, 54, 54, 54, 145, 300 }
 	for i = 1, MAX_RENDERED_ROWS do
 		local row = CreateFrame("Frame", nil, frame.ScrollChild)
 		row:SetHeight(ROW_HEIGHT)
-		row:SetWidth(960)
+		row:SetWidth(1200)
 		if i == 1 then
 			row:SetPoint("TOPLEFT", frame.ScrollChild, "TOPLEFT", 0, 0)
 		else
