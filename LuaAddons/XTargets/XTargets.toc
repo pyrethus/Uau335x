@@ -1,0 +1,16 @@
+## Interface: 30300
+## Title: XTargets
+## Notes: Dyn/List nameplate target UI with automatic Uau335x ui-state detection and vanilla fallback.
+## Author: OpenAI
+## Version: 0.3.2
+## OptionalDeps: Ace3
+## SavedVariables: XTargetsDB
+## X-Category: Unit Frames
+
+embeds.xml
+
+Core.lua
+Scanner.lua
+Binding.lua
+UI.lua
+Config.lua
